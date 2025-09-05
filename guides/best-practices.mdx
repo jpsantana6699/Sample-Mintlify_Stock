@@ -1,0 +1,672 @@
+---
+title: "Melhores Práticas"
+description: "Guia completo de melhores práticas para o Sistema de Gerenciamento de Estoque"
+---
+
+## Arquitetura e Design
+
+### Estrutura de Código
+
+<CardGroup cols={2}>
+  <Card title="Separação de Responsabilidades" icon="layer-group">
+    Mantenha controllers, services e models bem definidos
+  </Card>
+  <Card title="Injeção de Dependência" icon="plug">
+    Use DI para facilitar testes e manutenção
+  </Card>
+  <Card title="Padrões de Design" icon="drafting-compass">
+    Implemente Repository, Factory e Observer
+  </Card>
+  <Card title="Clean Architecture" icon="building">
+    Organize código em camadas bem definidas
+  </Card>
+</CardGroup>
+
+### Exemplo de Estrutura Melhorada
+
+```typescript
+// src/interfaces/StockRepository.ts
+interface StockRepository {
+  findById(id: number): Promise<Product>;
+  updateStock(id: number, quantity: number): Promise<Product>;
+  reserveStock(id: number, quantity: number): Promise<Reservation>;
+}
+
+// src/services/StockService.ts
+export class StockService {
+  constructor(
+    private stockRepository: StockRepository,
+    private eventBus: EventBus,
+    private logger: Logger
+  ) {}
+  
+  async reserveStock(productId: number, quantity: number): Promise<StockResult> {
+    try {
+      this.logger.info(`Reserving ${quantity} of product ${productId}`);
+      
+      const product = await this.stockRepository.findById(productId);
+      
+      if (!product) {
+        throw new ProductNotFoundError(productId);
+      }
+      
+      if (product.availableStock < quantity) {
+        throw new InsufficientStockError(product.availableStock, quantity);
+      }
+      
+      const reservation = await this.stockRepository.reserveStock(productId, quantity);
+      
+      // Disparar evento
+      await this.eventBus.emit('stock.reserved', {
+        productId,
+        quantity,
+        reservationId: reservation.id
+      });
+      
+      return StockResult.success(reservation);
+    } catch (error) {
+      this.logger.error(`Error reserving stock: ${error.message}`);
+      return StockResult.error(error.message);
+    }
+  }
+}
+```
+
+## Gerenciamento de Dados
+
+### Validação de Dados
+
+```typescript
+// src/validators/StockValidator.ts
+export class StockValidator {
+  static validateReservation(data: any): ValidationResult {
+    const errors: string[] = [];
+    
+    if (!data.quantity || data.quantity <= 0) {
+      errors.push('Quantidade deve ser maior que 0');
+    }
+    
+    if (!Number.isInteger(data.quantity)) {
+      errors.push('Quantidade deve ser um número inteiro');
+    }
+    
+    if (data.quantity > 10000) {
+      errors.push('Quantidade não pode exceder 10.000 unidades');
+    }
+    
+    return {
+      isValid: errors.length === 0,
+      errors
+    };
+  }
+  
+  static validateStockUpdate(data: any): ValidationResult {
+    const errors: string[] = [];
+    
+    if (data.realStock < 0) {
+      errors.push('Estoque real não pode ser negativo');
+    }
+    
+    if (!data.reason || data.reason.trim().length < 5) {
+      errors.push('Motivo da atualização deve ter pelo menos 5 caracteres');
+    }
+    
+    return {
+      isValid: errors.length === 0,
+      errors
+    };
+  }
+}
+```
+
+### Sanitização de Dados
+
+```typescript
+// src/utils/DataSanitizer.ts
+export class DataSanitizer {
+  static sanitizeStockData(data: any) {
+    return {
+      quantity: Math.floor(Math.abs(Number(data.quantity) || 0)),
+      reason: String(data.reason || '').trim().slice(0, 255),
+      productId: Math.floor(Math.abs(Number(data.productId) || 0))
+    };
+  }
+  
+  static sanitizeProductData(data: any) {
+    return {
+      name: String(data.name || '').trim().slice(0, 100),
+      sku: String(data.sku || '').trim().toUpperCase().slice(0, 50),
+      realStock: Math.floor(Math.abs(Number(data.realStock) || 0))
+    };
+  }
+}
+```
+
+## Segurança
+
+### Autenticação e Autorização
+
+```typescript
+// src/middleware/AuthMiddleware.ts
+export class AuthMiddleware {
+  static async authenticate(req: Request, res: Response, next: NextFunction) {
+    try {
+      const token = req.headers.authorization?.replace('Bearer ', '');
+      
+      if (!token) {
+        return res.status(401).json({
+          success: false,
+          error: 'Token de acesso requerido'
+        });
+      }
+      
+      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      req.user = decoded;
+      next();
+    } catch (error) {
+      res.status(401).json({
+        success: false,
+        error: 'Token inválido'
+      });
+    }
+  }
+  
+  static authorize(permissions: string[]) {
+    return (req: Request, res: Response, next: NextFunction) => {
+      const userPermissions = req.user?.permissions || [];
+      
+      const hasPermission = permissions.some(permission => 
+        userPermissions.includes(permission)
+      );
+      
+      if (!hasPermission) {
+        return res.status(403).json({
+          success: false,
+          error: 'Permissão insuficiente'
+        });
+      }
+      
+      next();
+    };
+  }
+}
+```
+
+### Rate Limiting
+
+```typescript
+// src/middleware/RateLimiter.ts
+import rateLimit from 'express-rate-limit';
+
+export const stockRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutos
+  max: 100, // máximo 100 requests por IP
+  message: {
+    success: false,
+    error: 'Muitas tentativas. Tente novamente em 15 minutos.'
+  },
+  standardHeaders: true,
+  legacyHeaders: false
+});
+
+export const reservationRateLimit = rateLimit({
+  windowMs: 5 * 60 * 1000, // 5 minutos
+  max: 20, // máximo 20 reservas por IP
+  message: {
+    success: false,
+    error: 'Limite de reservas excedido. Tente novamente em 5 minutos.'
+  }
+});
+```
+
+## Performance
+
+### Cache Strategy
+
+```typescript
+// src/cache/CacheManager.ts
+export class CacheManager {
+  private redis: Redis;
+  
+  constructor() {
+    this.redis = new Redis(process.env.REDIS_URL);
+  }
+  
+  async getStock(productId: number): Promise<Product | null> {
+    const cacheKey = `stock:${productId}`;
+    const cached = await this.redis.get(cacheKey);
+    
+    if (cached) {
+      return JSON.parse(cached);
+    }
+    
+    return null;
+  }
+  
+  async setStock(productId: number, product: Product, ttl = 300): Promise<void> {
+    const cacheKey = `stock:${productId}`;
+    await this.redis.setex(cacheKey, ttl, JSON.stringify(product));
+  }
+  
+  async invalidateStock(productId: number): Promise<void> {
+    const cacheKey = `stock:${productId}`;
+    await this.redis.del(cacheKey);
+  }
+}
+```
+
+### Database Optimization
+
+```typescript
+// src/config/database.ts
+export const sequelizeConfig = {
+  dialect: 'mysql',
+  host: process.env.DB_HOST,
+  port: parseInt(process.env.DB_PORT || '3306'),
+  database: process.env.DB_NAME,
+  username: process.env.DB_USER,
+  password: process.env.DB_PASS,
+  pool: {
+    max: 20,
+    min: 5,
+    acquire: 30000,
+    idle: 10000
+  },
+  dialectOptions: {
+    ssl: process.env.NODE_ENV === 'production'
+  },
+  benchmark: process.env.NODE_ENV === 'development',
+  logging: process.env.NODE_ENV === 'development' ? console.log : false
+};
+
+// Índices recomendados
+/*
+CREATE INDEX idx_product_sku ON Products(sku);
+CREATE INDEX idx_stock_levels ON Products(realStock, virtualStock, reservedStock);
+CREATE INDEX idx_created_at ON Products(createdAt);
+*/
+```
+
+## Logging e Monitoramento
+
+### Structured Logging
+
+```typescript
+// src/utils/Logger.ts
+import winston from 'winston';
+
+export class Logger {
+  private logger: winston.Logger;
+  
+  constructor() {
+    this.logger = winston.createLogger({
+      level: process.env.LOG_LEVEL || 'info',
+      format: winston.format.combine(
+        winston.format.timestamp(),
+        winston.format.errors({ stack: true }),
+        winston.format.json()
+      ),
+      defaultMeta: { service: 'stock-management' },
+      transports: [
+        new winston.transports.File({ 
+          filename: 'logs/error.log', 
+          level: 'error' 
+        }),
+        new winston.transports.File({ 
+          filename: 'logs/combined.log' 
+        }),
+        new winston.transports.Console({
+          format: winston.format.simple()
+        })
+      ]
+    });
+  }
+  
+  info(message: string, meta?: any) {
+    this.logger.info(message, meta);
+  }
+  
+  error(message: string, error?: Error, meta?: any) {
+    this.logger.error(message, { error: error?.stack, ...meta });
+  }
+  
+  warn(message: string, meta?: any) {
+    this.logger.warn(message, meta);
+  }
+}
+```
+
+### Health Check
+
+```typescript
+// src/routes/healthRoutes.ts
+export const healthRoutes = {
+  async checkHealth(req: Request, res: Response) {
+    const checks = {
+      database: await checkDatabase(),
+      redis: await checkRedis(),
+      externalAPIs: await checkExternalAPIs()
+    };
+    
+    const isHealthy = Object.values(checks).every(check => check.status === 'ok');
+    
+    res.status(isHealthy ? 200 : 503).json({
+      status: isHealthy ? 'healthy' : 'unhealthy',
+      timestamp: new Date().toISOString(),
+      checks
+    });
+  }
+};
+
+async function checkDatabase() {
+  try {
+    await sequelize.authenticate();
+    return { status: 'ok', message: 'Database connection successful' };
+  } catch (error) {
+    return { status: 'error', message: error.message };
+  }
+}
+```
+
+## Testes
+
+### Testes Unitários
+
+```typescript
+// tests/services/StockService.test.ts
+describe('StockService', () => {
+  let stockService: StockService;
+  let mockRepository: jest.Mocked<StockRepository>;
+  let mockEventBus: jest.Mocked<EventBus>;
+  
+  beforeEach(() => {
+    mockRepository = {
+      findById: jest.fn(),
+      updateStock: jest.fn(),
+      reserveStock: jest.fn()
+    };
+    
+    mockEventBus = {
+      emit: jest.fn()
+    };
+    
+    stockService = new StockService(mockRepository, mockEventBus, new MockLogger());
+  });
+  
+  describe('reserveStock', () => {
+    it('should reserve stock successfully', async () => {
+      // Arrange
+      const productId = 1;
+      const quantity = 5;
+      const mockProduct = createMockProduct({ availableStock: 10 });
+      const mockReservation = createMockReservation();
+      
+      mockRepository.findById.mockResolvedValue(mockProduct);
+      mockRepository.reserveStock.mockResolvedValue(mockReservation);
+      
+      // Act
+      const result = await stockService.reserveStock(productId, quantity);
+      
+      // Assert
+      expect(result.success).toBe(true);
+      expect(mockRepository.reserveStock).toHaveBeenCalledWith(productId, quantity);
+      expect(mockEventBus.emit).toHaveBeenCalledWith('stock.reserved', {
+        productId,
+        quantity,
+        reservationId: mockReservation.id
+      });
+    });
+    
+    it('should fail when product not found', async () => {
+      // Arrange
+      mockRepository.findById.mockResolvedValue(null);
+      
+      // Act
+      const result = await stockService.reserveStock(1, 5);
+      
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.error).toContain('not found');
+    });
+  });
+});
+```
+
+### Testes de Integração
+
+```typescript
+// tests/integration/StockAPI.test.ts
+describe('Stock API Integration', () => {
+  let app: Express;
+  let testDb: Sequelize;
+  
+  beforeAll(async () => {
+    app = createTestApp();
+    testDb = createTestDatabase();
+    await testDb.sync();
+  });
+  
+  afterAll(async () => {
+    await testDb.close();
+  });
+  
+  beforeEach(async () => {
+    await testDb.truncate({ cascade: true });
+  });
+  
+  describe('POST /api/stock/:id/reserve', () => {
+    it('should reserve stock and return success', async () => {
+      // Arrange
+      const product = await createTestProduct({
+        realStock: 100,
+        virtualStock: 50,
+        reservedStock: 0
+      });
+      
+      // Act
+      const response = await request(app)
+        .post(`/api/stock/${product.id}/reserve`)
+        .send({ quantity: 10 })
+        .expect(200);
+      
+      // Assert
+      expect(response.body.success).toBe(true);
+      expect(response.body.data.quantityReserved).toBe(10);
+      
+      // Verify database state
+      const updatedProduct = await Product.findByPk(product.id);
+      expect(updatedProduct.reservedStock).toBe(10);
+    });
+  });
+});
+```
+
+## Deployment
+
+### Docker Configuration
+
+```dockerfile
+# Dockerfile.production
+FROM node:18-alpine AS builder
+
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --only=production
+
+COPY . .
+RUN npm run build
+
+FROM node:18-alpine AS production
+
+RUN addgroup -g 1001 -S nodejs
+RUN adduser -S nextjs -u 1001
+
+WORKDIR /app
+
+COPY --from=builder --chown=nextjs:nodejs /app/dist ./dist
+COPY --from=builder --chown=nextjs:nodejs /app/node_modules ./node_modules
+COPY --from=builder --chown=nextjs:nodejs /app/package.json ./package.json
+
+USER nextjs
+
+EXPOSE 3000
+
+CMD ["npm", "start"]
+```
+
+### Environment Configuration
+
+```yaml
+# docker-compose.prod.yml
+version: '3.8'
+
+services:
+  stock-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.production
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - DB_HOST=mysql
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      - mysql
+      - redis
+    restart: unless-stopped
+    
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: stock_db
+    volumes:
+      - mysql_data:/var/lib/mysql
+    restart: unless-stopped
+    
+  redis:
+    image: redis:7-alpine
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+
+volumes:
+  mysql_data:
+  redis_data:
+```
+
+## Monitoramento
+
+### Métricas Personalizadas
+
+```typescript
+// src/metrics/StockMetrics.ts
+import { register, Counter, Histogram, Gauge } from 'prom-client';
+
+export class StockMetrics {
+  private static reservationCounter = new Counter({
+    name: 'stock_reservations_total',
+    help: 'Total number of stock reservations',
+    labelNames: ['status', 'product_id']
+  });
+  
+  private static stockLevelGauge = new Gauge({
+    name: 'stock_level_current',
+    help: 'Current stock levels',
+    labelNames: ['product_id', 'type']
+  });
+  
+  private static operationDuration = new Histogram({
+    name: 'stock_operation_duration_seconds',
+    help: 'Duration of stock operations',
+    labelNames: ['operation', 'status']
+  });
+  
+  static recordReservation(productId: number, status: 'success' | 'failure') {
+    this.reservationCounter.inc({ status, product_id: productId });
+  }
+  
+  static updateStockLevel(productId: number, type: string, value: number) {
+    this.stockLevelGauge.set({ product_id: productId, type }, value);
+  }
+  
+  static recordOperationDuration(operation: string, status: string, duration: number) {
+    this.operationDuration.observe({ operation, status }, duration);
+  }
+}
+```
+
+## Backup e Recuperação
+
+### Estratégia de Backup
+
+```typescript
+// src/utils/BackupManager.ts
+export class BackupManager {
+  async createBackup(): Promise<string> {
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const backupName = `stock-backup-${timestamp}`;
+    
+    // Backup do banco de dados
+    await this.backupDatabase(backupName);
+    
+    // Backup de arquivos críticos
+    await this.backupFiles(backupName);
+    
+    // Compactar e enviar para storage remoto
+    await this.compressAndUpload(backupName);
+    
+    return backupName;
+  }
+  
+  private async backupDatabase(backupName: string) {
+    const command = `mysqldump -h ${process.env.DB_HOST} -u ${process.env.DB_USER} -p${process.env.DB_PASS} ${process.env.DB_NAME} > backups/${backupName}.sql`;
+    await exec(command);
+  }
+}
+```
+
+## Checklist de Deploy
+
+<Steps>
+  <Step title="Pré-Deploy">
+    - [ ] Testes passando
+    - [ ] Code review aprovado
+    - [ ] Variáveis de ambiente configuradas
+    - [ ] Backup realizado
+  </Step>
+  
+  <Step title="Deploy">
+    - [ ] Build da aplicação
+    - [ ] Migração do banco
+    - [ ] Deploy sem downtime
+    - [ ] Verificação de health check
+  </Step>
+  
+  <Step title="Pós-Deploy">
+    - [ ] Monitoring funcionando
+    - [ ] Logs sendo coletados
+    - [ ] Performance dentro do esperado
+    - [ ] Rollback plan testado
+  </Step>
+</Steps>
+
+## Próximos Passos
+
+<CardGroup cols={2}>
+  <Card
+    title="Integração"
+    icon="plug"
+    href="/guides/integration"
+  >
+    Como integrar com sistemas externos
+  </Card>
+  <Card
+    title="Troubleshooting"
+    icon="wrench"
+    href="/guides/troubleshooting"
+  >
+    Resolução de problemas comuns
+  </Card>
+</CardGroup>

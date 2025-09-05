@@ -1,0 +1,402 @@
+---
+title: "Imagens e Mídia"
+description: "Como adicionar e otimizar imagens na documentação do Mintlify"
+---
+
+## Adicionando Imagens
+
+### Estrutura de Pastas
+
+Crie uma pasta `images` na raiz do projeto para organizar suas imagens:
+
+```
+/
+├── mint.json
+├── introduction.mdx
+├── images/
+│   ├── logo/
+│   │   ├── light.svg
+│   │   └── dark.svg
+│   ├── screenshots/
+│   │   ├── api-response.png
+│   │   └── dashboard.png
+│   └── diagrams/
+│       ├── architecture.png
+│       └── flow.png
+```
+
+### Sintaxe Básica
+
+```markdown
+![Alt text](/images/screenshot.png)
+```
+
+![Exemplo de resposta da API](/images/api-response-example.png)
+
+### Imagens com Títulos
+
+```markdown
+![Alt text](/images/screenshot.png "Título da imagem")
+```
+
+## Componente Frame
+
+Use o componente `<Frame>` para adicionar bordas e sombras às imagens:
+
+<Frame>
+  <img
+    src="/images/dashboard-overview.png"
+    alt="Visão geral do dashboard"
+  />
+</Frame>
+
+```mdx
+<Frame>
+  <img
+    src="/images/dashboard-overview.png"
+    alt="Visão geral do dashboard"
+  />
+</Frame>
+```
+
+### Frame com Caption
+
+<Frame caption="Interface principal do sistema de estoque">
+  <img
+    src="/images/stock-interface.png"
+    alt="Interface do sistema de estoque"
+  />
+</Frame>
+
+```mdx
+<Frame caption="Interface principal do sistema de estoque">
+  <img
+    src="/images/stock-interface.png"
+    alt="Interface do sistema de estoque"
+  />
+</Frame>
+```
+
+## Imagens Responsivas
+
+### Para Diferentes Temas
+
+Use imagens diferentes para tema claro e escuro:
+
+<img
+  className="block dark:hidden"
+  src="/images/flow-light.png"
+  alt="Fluxo do sistema - tema claro"
+/>
+<img
+  className="hidden dark:block"
+  src="/images/flow-dark.png"
+  alt="Fluxo do sistema - tema escuro"
+/>
+
+```mdx
+<img
+  className="block dark:hidden"
+  src="/images/flow-light.png"
+  alt="Fluxo do sistema - tema claro"
+/>
+<img
+  className="hidden dark:block"
+  src="/images/flow-dark.png"
+  alt="Fluxo do sistema - tema escuro"
+/>
+```
+
+### Controle de Tamanho
+
+```mdx
+<!-- Largura específica -->
+<img src="/images/icon.png" alt="Ícone" width="100" />
+
+<!-- Largura responsiva -->
+<img 
+  src="/images/banner.png" 
+  alt="Banner" 
+  style={{ width: '100%', maxWidth: '600px' }} 
+/>
+
+<!-- Classes CSS -->
+<img 
+  src="/images/small-icon.png" 
+  alt="Ícone pequeno" 
+  className="w-16 h-16" 
+/>
+```
+
+## Tipos de Imagens Recomendadas
+
+### 1. Screenshots da API
+
+<CardGroup cols={2}>
+  <Card title="Exemplo de Request" icon="arrow-right">
+    <Frame>
+      <img src="/images/api-request.png" alt="Exemplo de requisição" />
+    </Frame>
+  </Card>
+  <Card title="Exemplo de Response" icon="arrow-left">
+    <Frame>
+      <img src="/images/api-response.png" alt="Exemplo de resposta" />
+    </Frame>
+  </Card>
+</CardGroup>
+
+### 2. Diagramas de Arquitetura
+
+<Frame caption="Arquitetura do sistema de estoque">
+  <img src="/images/architecture-diagram.png" alt="Diagrama de arquitetura" />
+</Frame>
+
+### 3. Fluxogramas
+
+<Frame caption="Fluxo de reserva de estoque">
+  <img src="/images/reservation-flow.png" alt="Fluxo de reserva" />
+</Frame>
+
+### 4. Interface do Usuario
+
+<Frame caption="Dashboard principal">
+  <img src="/images/dashboard-main.png" alt="Dashboard principal" />
+</Frame>
+
+## Otimização de Imagens
+
+### Tamanhos Recomendados
+
+| Tipo | Largura Máxima | Formato |
+|------|---------------|---------|
+| Screenshots | 1200px | PNG |
+| Diagramas | 800px | PNG/SVG |
+| Logos | 200px | SVG |
+| Icons | 64px | SVG/PNG |
+| Banners | 1000px | PNG/WEBP |
+
+### Ferramentas de Otimização
+
+```bash
+# Usando imagemin-cli
+npm install -g imagemin-cli imagemin-pngquant
+
+# Otimizar PNGs
+imagemin images/*.png --out-dir=images/optimized --plugin=pngquant
+
+# Usando sharp (programaticamente)
+npm install sharp
+```
+
+```javascript
+// scripts/optimize-images.js
+const sharp = require('sharp');
+const fs = require('fs');
+const path = require('path');
+
+async function optimizeImages() {
+  const imagesDir = './images';
+  const outputDir = './images/optimized';
+  
+  const files = fs.readdirSync(imagesDir);
+  
+  for (const file of files) {
+    if (file.match(/\.(png|jpg|jpeg)$/i)) {
+      await sharp(path.join(imagesDir, file))
+        .resize(1200, null, { 
+          withoutEnlargement: true 
+        })
+        .png({ 
+          quality: 80,
+          compressionLevel: 9 
+        })
+        .toFile(path.join(outputDir, file));
+      
+      console.log(`Optimized: ${file}`);
+    }
+  }
+}
+
+optimizeImages();
+```
+
+## Imagens com Zoom
+
+Para imagens que precisam de zoom, você pode usar lightbox:
+
+<Frame>
+  <img 
+    src="/images/detailed-diagram.png" 
+    alt="Diagrama detalhado - clique para ampliar"
+    style={{ cursor: 'pointer' }}
+    onClick={() => window.open('/images/detailed-diagram.png', '_blank')}
+  />
+</Frame>
+
+## GIFs e Animações
+
+### GIFs para Demonstrações
+
+<Frame caption="Demonstração do fluxo de reserva">
+  <img src="/images/reservation-demo.gif" alt="Demo de reserva de estoque" />
+</Frame>
+
+```mdx
+<Frame caption="Demonstração do fluxo de reserva">
+  <img src="/images/reservation-demo.gif" alt="Demo de reserva de estoque" />
+</Frame>
+```
+
+### Considerações para GIFs
+
+- Mantenha o tamanho do arquivo pequeno (< 5MB)
+- Use paleta de cores reduzida
+- Considere usar vídeo em vez de GIF para animações longas
+
+## Imagens do Logo
+
+### Configuração no mint.json
+
+```json
+{
+  "logo": {
+    "dark": "/images/logo/dark.svg",
+    "light": "/images/logo/light.svg"
+  },
+  "favicon": "/images/favicon.svg"
+}
+```
+
+### Especificações do Logo
+
+- **Formato**: SVG (preferencial) ou PNG
+- **Tamanho**: 120x40px (aproximadamente)
+- **Fundo**: Transparente
+- **Cores**: Contraste adequado para cada tema
+
+## Ícones
+
+### Ícones Inline
+
+Use ícones pequenos inline com o texto:
+
+A API retorna <img src="/images/icons/success.svg" alt="sucesso" className="inline w-4 h-4" /> quando a operação é bem-sucedida.
+
+### Ícones em Cards
+
+<CardGroup cols={3}>
+  <Card title="Consultar" icon="search">
+    <img src="/images/icons/get.png" alt="GET" className="w-8 h-8" />
+    Buscar informações de estoque
+  </Card>
+  <Card title="Reservar" icon="lock">
+    <img src="/images/icons/post.png" alt="POST" className="w-8 h-8" />
+    Reservar quantidade específica
+  </Card>
+  <Card title="Confirmar" icon="check">
+    <img src="/images/icons/put.png" alt="PUT" className="w-8 h-8" />
+    Confirmar saída de estoque
+  </Card>
+</CardGroup>
+
+## Imagens Lazy Loading
+
+Para melhor performance, especialmente com muitas imagens:
+
+```mdx
+<img 
+  src="/images/large-diagram.png" 
+  alt="Diagrama grande" 
+  loading="lazy"
+  decoding="async"
+/>
+```
+
+## Acessibilidade
+
+### Alt Text Descritivo
+
+```mdx
+<!-- ❌ Ruim -->
+<img src="/images/chart.png" alt="chart" />
+
+<!-- ✅ Bom -->
+<img 
+  src="/images/stock-trends.png" 
+  alt="Gráfico mostrando tendência de estoque dos últimos 6 meses, com aumento de 15% no período" 
+/>
+```
+
+### Texto Alternativo para Diagramas
+
+```mdx
+<img 
+  src="/images/api-flow.png" 
+  alt="Fluxo da API: Cliente faz requisição para API Gateway, que redireciona para Controller, que chama Service, que acessa Database e retorna resposta"
+/>
+```
+
+## Hospedagem de Imagens
+
+### Imagens Locais
+
+```
+/images/               # ✅ Recomendado para documentação
+  ├── screenshots/
+  ├── diagrams/
+  └── icons/
+```
+
+### CDN (Opcional)
+
+```mdx
+<!-- Para imagens grandes ou frequentemente atualizadas -->
+<img src="https://cdn.exemplo.com/images/dynamic-chart.png" alt="Gráfico dinânico" />
+```
+
+## Checklist de Imagens
+
+<Steps>
+  <Step title="Organização">
+    - [ ] Imagens organizadas em pastas lógicas
+    - [ ] Nomes de arquivo descritivos
+    - [ ] Formatos apropriados (SVG > PNG > JPG)
+  </Step>
+  
+  <Step title="Otimização">
+    - [ ] Imagens comprimidas
+    - [ ] Tamanhos apropriados
+    - [ ] Alt text descritivo
+  </Step>
+  
+  <Step title="Responsividade">
+    - [ ] Versões para tema claro/escuro (se necessário)
+    - [ ] Tamanhos responsivos
+    - [ ] Loading lazy para imagens grandes
+  </Step>
+  
+  <Step title="Acessibilidade">
+    - [ ] Alt text informativo
+    - [ ] Contraste adequado
+    - [ ] Alternativas textuais para diagramas complexos
+  </Step>
+</Steps>
+
+## Próximos Passos
+
+<CardGroup cols={2}>
+  <Card
+    title="Configurações"
+    icon="gear"
+    href="/essentials/settings"
+  >
+    Configure aparência e comportamento da documentação
+  </Card>
+  <Card
+    title="Navegação"
+    icon="compass"
+    href="/essentials/navigation"
+  >
+    Organize a estrutura de navegação
+  </Card>
+</CardGroup>

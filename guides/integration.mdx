@@ -1,0 +1,523 @@
+---
+title: "Integração com Sistemas"
+description: "Como integrar o sistema de estoque com outras plataformas e serviços"
+---
+
+## Visão Geral
+
+Este guia mostra como integrar o Sistema de Gerenciamento de Estoque com diferentes plataformas e serviços externos.
+
+## Arquitetura de Integração
+
+### Padrões Recomendados
+
+<CardGroup cols={2}>
+  <Card title="Webhook" icon="webhook">
+    Para notificações em tempo real
+  </Card>
+  <Card title="Polling" icon="refresh">
+    Para sincronização periódica
+  </Card>
+  <Card title="Event-driven" icon="bolt">
+    Para arquiteturas assíncronas
+  </Card>
+  <Card title="REST API" icon="code">
+    Para integrações síncronas
+  </Card>
+</CardGroup>
+
+## Integração com E-commerce
+
+### Shopify
+
+```javascript
+class ShopifyIntegration {
+  constructor(shopDomain, accessToken) {
+    this.shopDomain = shopDomain;
+    this.accessToken = accessToken;
+    this.stockAPI = new StockAPI();
+  }
+  
+  async syncProductStock(shopifyProductId, stockSystemProductId) {
+    try {
+      // Buscar estoque atual no nosso sistema
+      const stockResponse = await this.stockAPI.getStock(stockSystemProductId);
+      
+      if (stockResponse.success) {
+        // Atualizar no Shopify
+        const shopifyResponse = await fetch(
+          `https://${this.shopDomain}.myshopify.com/admin/api/2023-01/products/${shopifyProductId}.json`,
+          {
+            method: 'PUT',
+            headers: {
+              'X-Shopify-Access-Token': this.accessToken,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              product: {
+                id: shopifyProductId,
+                variants: [{
+                  inventory_quantity: stockResponse.data.availableStock
+                }]
+              }
+            })
+          }
+        );
+        
+        return { success: true, synced: true };
+      }
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  }
+  
+  // Webhook handler para pedidos do Shopify
+  async handleOrderWebhook(orderData) {
+    for (const lineItem of orderData.line_items) {
+      // Reservar estoque para cada item
+      await this.stockAPI.reserveStock(
+        lineItem.product_id,
+        lineItem.quantity
+      );
+    }
+  }
+}
+```
+
+### WooCommerce
+
+```php
+<?php
+class WooCommerceStockSync {
+    private $stockAPI;
+    
+    public function __construct($stockAPIBaseURL) {
+        $this->stockAPI = $stockAPIBaseURL;
+    }
+    
+    public function syncProductStock($productId, $stockSystemId) {
+        // Buscar estoque no sistema
+        $stockResponse = $this->getStockFromAPI($stockSystemId);
+        
+        if ($stockResponse['success']) {
+            // Atualizar no WooCommerce
+            $product = wc_get_product($productId);
+            $product->set_stock_quantity($stockResponse['data']['availableStock']);
+            $product->save();
+            
+            return true;
+        }
+        
+        return false;
+    }
+    
+    private function getStockFromAPI($productId) {
+        $response = wp_remote_get($this->stockAPI . "/api/stock/{$productId}");
+        return json_decode(wp_remote_retrieve_body($response), true);
+    }
+    
+    // Hook para pedidos do WooCommerce
+    public function handleOrderCreated($orderId) {
+        $order = wc_get_order($orderId);
+        
+        foreach ($order->get_items() as $item) {
+            $productId = $item->get_product_id();
+            $quantity = $item->get_quantity();
+            
+            // Reservar estoque
+            $this->reserveStockViaAPI($productId, $quantity);
+        }
+    }
+}
+```
+
+## Integração com ERPs
+
+### SAP
+
+```javascript
+class SAPIntegration {
+  constructor(sapConfig) {
+    this.sapConfig = sapConfig;
+  }
+  
+  async syncStockFromSAP() {
+    try {
+      // Conectar ao SAP via OData ou RFC
+      const sapStocks = await this.fetchStockFromSAP();
+      
+      const syncResults = [];
+      
+      for (const sapStock of sapStocks) {
+        const result = await fetch('/api/stock/' + sapStock.productId, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            realStock: sapStock.quantity,
+            reason: 'Sincronização SAP'
+          })
+        });
+        
+        syncResults.push(await result.json());
+      }
+      
+      return syncResults;
+    } catch (error) {
+      console.error('Erro na sincronização SAP:', error);
+      throw error;
+    }
+  }
+  
+  async fetchStockFromSAP() {
+    // Implementar consulta específica do SAP
+    // Exemplo usando OData
+    const response = await fetch(
+      `${this.sapConfig.baseURL}/sap/opu/odata/sap/API_PRODUCT_SRV/A_Product`,
+      {
+        headers: {
+          'Authorization': `Basic ${this.sapConfig.credentials}`
+        }
+      }
+    );
+    
+    return response.json();
+  }
+}
+```
+
+### Oracle ERP
+
+```javascript
+class OracleERPIntegration {
+  constructor(oracleConfig) {
+    this.config = oracleConfig;
+  }
+  
+  async syncBidirectional() {
+    try {
+      // 1. Buscar atualizações do Oracle
+      const oracleUpdates = await this.getOracleStockUpdates();
+      
+      // 2. Aplicar no sistema de estoque
+      for (const update of oracleUpdates) {
+        await this.updateLocalStock(update);
+      }
+      
+      // 3. Buscar mudanças locais
+      const localChanges = await this.getLocalStockChanges();
+      
+      // 4. Enviar para Oracle
+      for (const change of localChanges) {
+        await this.updateOracleStock(change);
+      }
+      
+      return { success: true, synchronized: true };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  }
+}
+```
+
+## Integração com Marketplaces
+
+### Amazon
+
+```javascript
+class AmazonMWSIntegration {
+  constructor(mwsConfig) {
+    this.config = mwsConfig;
+  }
+  
+  async updateAmazonInventory(products) {
+    const inventoryFeed = this.createInventoryFeed(products);
+    
+    // Enviar feed para Amazon MWS
+    const response = await fetch(this.config.feedEndpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'text/xml',
+        'Authorization': this.generateMWSAuth()
+      },
+      body: inventoryFeed
+    });
+    
+    return response.json();
+  }
+  
+  createInventoryFeed(products) {
+    let xml = `<?xml version="1.0" encoding="UTF-8"?>
+<AmazonEnvelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <Header>
+    <DocumentVersion>1.01</DocumentVersion>
+    <MerchantIdentifier>${this.config.merchantId}</MerchantIdentifier>
+  </Header>
+  <MessageType>Inventory</MessageType>`;
+    
+    products.forEach((product, index) => {
+      xml += `
+  <Message>
+    <MessageID>${index + 1}</MessageID>
+    <Inventory>
+      <SKU>${product.sku}</SKU>
+      <Quantity>${product.availableStock}</Quantity>
+    </Inventory>
+  </Message>`;
+    });
+    
+    xml += `
+</AmazonEnvelope>`;
+    
+    return xml;
+  }
+}
+```
+
+### Mercado Livre
+
+```javascript
+class MercadoLivreIntegration {
+  constructor(accessToken) {
+    this.accessToken = accessToken;
+  }
+  
+  async updateMLInventory(mlItemId, stockSystemProductId) {
+    try {
+      // Buscar estoque atual
+      const stockResponse = await fetch(`/api/stock/${stockSystemProductId}`);
+      const stockData = await stockResponse.json();
+      
+      if (stockData.success) {
+        // Atualizar no Mercado Livre
+        const mlResponse = await fetch(
+          `https://api.mercadolibre.com/items/${mlItemId}`,
+          {
+            method: 'PUT',
+            headers: {
+              'Authorization': `Bearer ${this.accessToken}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              available_quantity: stockData.data.availableStock
+            })
+          }
+        );
+        
+        return await mlResponse.json();
+      }
+    } catch (error) {
+      throw new Error(`Erro ao atualizar ML: ${error.message}`);
+    }
+  }
+}
+```
+
+## Sistema de Webhooks
+
+### Configuração de Webhooks
+
+```javascript
+class WebhookManager {
+  constructor() {
+    this.webhooks = new Map();
+  }
+  
+  registerWebhook(event, url, secret) {
+    if (!this.webhooks.has(event)) {
+      this.webhooks.set(event, []);
+    }
+    
+    this.webhooks.get(event).push({ url, secret });
+  }
+  
+  async triggerWebhook(event, data) {
+    const webhooks = this.webhooks.get(event) || [];
+    
+    const promises = webhooks.map(async (webhook) => {
+      try {
+        const signature = this.generateSignature(data, webhook.secret);
+        
+        const response = await fetch(webhook.url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Webhook-Signature': signature
+          },
+          body: JSON.stringify(data)
+        });
+        
+        return { url: webhook.url, success: response.ok };
+      } catch (error) {
+        return { url: webhook.url, success: false, error: error.message };
+      }
+    });
+    
+    return Promise.all(promises);
+  }
+  
+  generateSignature(data, secret) {
+    return require('crypto')
+      .createHmac('sha256', secret)
+      .update(JSON.stringify(data))
+      .digest('hex');
+  }
+}
+
+// Usar nos controllers
+export const stockController = {
+  async updateStock(req, res) {
+    // ... lógica de atualização
+    
+    // Disparar webhook
+    await webhookManager.triggerWebhook('stock.updated', {
+      productId: req.params.id,
+      newStock: updatedProduct.realStock,
+      timestamp: new Date()
+    });
+    
+    res.json(result);
+  }
+};
+```
+
+## Monitoramento e Logs
+
+### Sistema de Logs
+
+```javascript
+class IntegrationLogger {
+  constructor() {
+    this.winston = require('winston');
+    this.logger = this.winston.createLogger({
+      level: 'info',
+      format: this.winston.format.combine(
+        this.winston.format.timestamp(),
+        this.winston.format.json()
+      ),
+      transports: [
+        new this.winston.transports.File({ 
+          filename: 'integration-errors.log', 
+          level: 'error' 
+        }),
+        new this.winston.transports.File({ 
+          filename: 'integration.log' 
+        })
+      ]
+    });
+  }
+  
+  logIntegration(system, operation, status, details) {
+    this.logger.info({
+      system,
+      operation,
+      status,
+      details,
+      timestamp: new Date()
+    });
+  }
+  
+  logError(system, operation, error) {
+    this.logger.error({
+      system,
+      operation,
+      error: error.message,
+      stack: error.stack,
+      timestamp: new Date()
+    });
+  }
+}
+```
+
+## Tratamento de Erros
+
+### Retry com Backoff
+
+```javascript
+class IntegrationRetry {
+  async executeWithRetry(operation, maxRetries = 3) {
+    let lastError;
+    
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        return await operation();
+      } catch (error) {
+        lastError = error;
+        
+        if (attempt === maxRetries) {
+          break;
+        }
+        
+        // Exponential backoff
+        const delay = Math.pow(2, attempt) * 1000;
+        await this.sleep(delay);
+      }
+    }
+    
+    throw lastError;
+  }
+  
+  sleep(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+}
+```
+
+## Configuração de Ambientes
+
+### Desenvolvimento
+
+```javascript
+// config/development.js
+module.exports = {
+  integrations: {
+    shopify: {
+      enabled: false,
+      shopDomain: 'test-shop',
+      accessToken: 'test-token'
+    },
+    sap: {
+      enabled: false,
+      baseURL: 'http://localhost:8000'
+    }
+  }
+};
+```
+
+### Produção
+
+```javascript
+// config/production.js
+module.exports = {
+  integrations: {
+    shopify: {
+      enabled: true,
+      shopDomain: process.env.SHOPIFY_SHOP_DOMAIN,
+      accessToken: process.env.SHOPIFY_ACCESS_TOKEN
+    },
+    sap: {
+      enabled: true,
+      baseURL: process.env.SAP_BASE_URL,
+      credentials: process.env.SAP_CREDENTIALS
+    }
+  }
+};
+```
+
+## Próximos Passos
+
+<CardGroup cols={2}>
+  <Card
+    title="Melhores Práticas"
+    icon="star"
+    href="/guides/best-practices"
+  >
+    Aprenda as melhores práticas de integração
+  </Card>
+  <Card
+    title="Resolução de Problemas"
+    icon="wrench"
+    href="/guides/troubleshooting"
+  >
+    Solucione problemas comuns de integração
+  </Card>
+</CardGroup>

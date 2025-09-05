@@ -1,0 +1,310 @@
+---
+title: "Reservar Estoque"
+api: "POST /api/stock/:id/reserve"
+description: "Reserva uma quantidade específica de estoque para um pedido"
+---
+
+## Parâmetros da URL
+
+<ParamField path="id" type="number" required>
+  ID único do produto
+</ParamField>
+
+## Parâmetros do Body
+
+<ParamField body="quantity" type="number" required>
+  Quantidade a ser reservada (deve ser maior que 0)
+</ParamField>
+
+## Resposta
+
+<ResponseField name="success" type="boolean" required>
+  Indica se a operação foi bem-sucedida
+</ResponseField>
+
+<ResponseField name="data" type="object" required>
+  Dados da reserva
+  
+  <Expandable title="Propriedades da resposta">
+    <ResponseField name="productId" type="number" required>
+      ID do produto
+    </ResponseField>
+    
+    <ResponseField name="quantityReserved" type="number" required>
+      Quantidade que foi reservada
+    </ResponseField>
+    
+    <ResponseField name="totalReservedStock" type="number" required>
+      Total de estoque reservado após a operação
+    </ResponseField>
+    
+    <ResponseField name="availableStock" type="number" required>
+      Estoque disponível após a reserva
+    </ResponseField>
+    
+    <ResponseField name="reservationId" type="string" required>
+      ID único da reserva (para futuras operações)
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<RequestExample>
+
+```bash curl
+curl --location --request POST 'http://localhost:3000/api/stock/1/reserve' \
+--header 'Content-Type: application/json' \
+--data-raw '{
+  "quantity": 5
+}'
+```
+
+```javascript
+const response = await fetch('http://localhost:3000/api/stock/1/reserve', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({
+    quantity: 5
+  })
+});
+
+const data = await response.json();
+console.log(data);
+```
+
+```python
+import requests
+
+data = {
+    "quantity": 5
+}
+
+response = requests.post(
+    'http://localhost:3000/api/stock/1/reserve',
+    json=data
+)
+
+result = response.json()
+print(result)
+```
+
+```php
+<?php
+$curl = curl_init();
+
+$data = json_encode(array(
+    "quantity" => 5
+));
+
+curl_setopt_array($curl, array(
+  CURLOPT_URL => 'http://localhost:3000/api/stock/1/reserve',
+  CURLOPT_RETURNTRANSFER => true,
+  CURLOPT_POST => true,
+  CURLOPT_POSTFIELDS => $data,
+  CURLOPT_HTTPHEADER => array(
+    'Content-Type: application/json'
+  ),
+));
+
+$response = curl_exec($curl);
+curl_close($curl);
+
+$result = json_decode($response, true);
+print_r($result);
+?>
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json Reserva realizada com sucesso
+{
+  "success": true,
+  "data": {
+    "productId": 1,
+    "quantityReserved": 5,
+    "totalReservedStock": 20,
+    "availableStock": 30,
+    "reservationId": "res_1642089600_1_5"
+  }
+}
+```
+
+```json Estoque insuficiente
+{
+  "success": false,
+  "error": "Estoque insuficiente. Disponível: 3, Solicitado: 5",
+  "code": "INSUFFICIENT_STOCK",
+  "details": {
+    "available": 3,
+    "requested": 5
+  }
+}
+```
+
+```json Quantidade inválida
+{
+  "success": false,
+  "error": "Quantidade deve ser maior que 0",
+  "code": "INVALID_QUANTITY"
+}
+```
+
+```json Produto não encontrado
+{
+  "success": false,
+  "error": "Produto não encontrado",
+  "code": "PRODUCT_NOT_FOUND"
+}
+```
+
+</ResponseExample>
+
+## Casos de Uso
+
+### 1. Reserva no Checkout
+
+```javascript
+async function reserveForCheckout(productId, quantity) {
+  try {
+    const response = await fetch(`/api/stock/${productId}/reserve`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ quantity })
+    });
+    
+    const result = await response.json();
+    
+    if (result.success) {
+      // Salvar reservationId para confirmação posterior
+      localStorage.setItem('reservationId', result.data.reservationId);
+      return { success: true, reservationId: result.data.reservationId };
+    } else {
+      return { success: false, error: result.error };
+    }
+  } catch (error) {
+    return { success: false, error: 'Erro de conexão' };
+  }
+}
+```
+
+### 2. Reserva com Timeout
+
+```javascript
+async function reserveWithTimeout(productId, quantity, timeoutMinutes = 15) {
+  const response = await fetch(`/api/stock/${productId}/reserve`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ quantity })
+  });
+  
+  const result = await response.json();
+  
+  if (result.success) {
+    // Configurar timeout para cancelar reserva automaticamente
+    setTimeout(async () => {
+      await fetch(`/api/stock/${productId}/reservation`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          reservationId: result.data.reservationId 
+        })
+      });
+    }, timeoutMinutes * 60 * 1000);
+    
+    return result;
+  }
+  
+  return result;
+}
+```
+
+### 3. Reserva em Lote
+
+```javascript
+async function reserveMultipleProducts(items) {
+  const results = [];
+  
+  for (const item of items) {
+    try {
+      const response = await fetch(`/api/stock/${item.productId}/reserve`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ quantity: item.quantity })
+      });
+      
+      const result = await response.json();
+      results.push({
+        productId: item.productId,
+        success: result.success,
+        reservationId: result.data?.reservationId,
+        error: result.error
+      });
+    } catch (error) {
+      results.push({
+        productId: item.productId,
+        success: false,
+        error: 'Erro de conexão'
+      });
+    }
+  }
+  
+  return results;
+}
+```
+
+## Regras de Negócio
+
+<Warning>
+**Validação de Estoque**: A reserva só é realizada se houver estoque disponível suficiente
+</Warning>
+
+<Info>
+**Cálculo de Disponibilidade**: availableStock = virtualStock - reservedStock
+</Info>
+
+<Note>
+**ID da Reserva**: Sempre salve o `reservationId` retornado para operações futuras
+</Note>
+
+## Códigos de Status
+
+| Status | Descrição |
+|--------|-----------|
+| 200 | Reserva realizada com sucesso |
+| 400 | Dados inválidos (quantidade menor ou igual a 0) |
+| 404 | Produto não encontrado |
+| 409 | Estoque insuficiente |
+| 500 | Erro interno do servidor |
+
+## Fluxo Recomendado
+
+<Steps>
+  <Step title="Verificar Disponibilidade">
+    Use GET `/api/stock/:id` para verificar estoque disponível
+  </Step>
+  
+  <Step title="Reservar Estoque">
+    Use POST `/api/stock/:id/reserve` para reservar a quantidade
+  </Step>
+  
+  <Step title="Processar Pagamento">
+    Processe o pagamento com o estoque reservado
+  </Step>
+  
+  <Step title="Confirmar ou Cancelar">
+    Use POST `/api/stock/:id/confirm-exit` ou DELETE `/api/stock/:id/reservation`
+  </Step>
+</Steps>
+
+## Limitações
+
+- Não há limite de tempo automático para reservas
+- Uma reserva pode ser feita por qualquer quantidade disponível
+- Não há controle de usuário/sessão nas reservas
+
+<Tip>
+Implemente um sistema de timeout para cancelar reservas não confirmadas após um período determinado
+</Tip>

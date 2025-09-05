@@ -1,0 +1,37 @@
+# 📦 Sistema de Gerenciamento de Estoque
+
+Sistema completo de gerenciamento de estoque para marketplace com controle de estoque real e virtual.
+
+---
+
+## 🚀 Tecnologias Utilizadas
+- **TypeScript** - Linguagem de programação
+- **Express.js** - Framework web
+- **Sequelize** - ORM para banco de dados
+- **SQLite** - Banco de dados em memória (para desenvolvimento)
+- **MySQL** - Banco de dados para produção
+
+---
+
+## 📋 Funcionalidades Principais
+✅ Controle de estoque real e virtual
+✅ Reserva de estoque para pedidos
+✅ Confirmação de saída de mercadoria
+✅ Verificação de disponibilidade em tempo real
+✅ Atualização automática de estoque virtual (50% do real)
+
+---
+
+## 🏗️ Estrutura do Projeto
+src/
+├── config/
+│ └── database.ts # Configuração do banco de dados
+├── controllers/
+│ └── stockController.ts # Controladoras das rotas
+├── models/
+│ └── Product.ts # Modelo do produto
+├── routes/
+│ └── stockRoutes.ts # Definição das rotas
+├── services/
+│ └── StockService.ts # Lógica de negócio
+└── server.ts # Servidor principal

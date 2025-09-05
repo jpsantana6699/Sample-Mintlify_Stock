@@ -1,0 +1,283 @@
+---
+title: 'Guia de Desenvolvimento'
+description: 'Como desenvolver e personalizar o sistema de estoque'
+---
+
+## Configuração do Ambiente de Desenvolvimento
+
+### Estrutura Recomendada
+
+Para uma experiência de desenvolvimento otimizada, configure seu ambiente da seguinte forma:
+
+<Steps>
+  <Step title="VS Code Extensions">
+    Instale as seguintes extensões:
+    - TypeScript Importer
+    - ESLint
+    - Prettier
+    - Thunder Client (para testar APIs)
+  </Step>
+  
+  <Step title="Configuração do TypeScript">
+    O projeto já vem com `tsconfig.json` configurado:
+    ```json
+    {
+      "compilerOptions": {
+        "target": "ES2020",
+        "module": "commonjs",
+        "outDir": "./dist",
+        "rootDir": "./src",
+        "strict": true,
+        "esModuleInterop": true,
+        "resolveJsonModule": true
+      }
+    }
+    ```
+  </Step>
+</Steps>
+
+## Arquitetura do Sistema
+
+### Padrão MVC
+
+O sistema segue o padrão Model-View-Controller:
+
+```mermaid
+graph TD
+    A[Cliente] --> B[Routes]
+    B --> C[Controller]
+    C --> D[Service]
+    D --> E[Model]
+    E --> F[Database]
+```
+
+### Camadas
+
+<CardGroup cols={3}>
+  <Card title="Routes" icon="route">
+    Define os endpoints da API
+  </Card>
+  <Card title="Controllers" icon="gear">
+    Processa requisições HTTP
+  </Card>
+  <Card title="Services" icon="cogs">
+    Contém a lógica de negócio
+  </Card>
+</CardGroup>
+
+## Modelos de Dados
+
+### Product Model
+
+```typescript
+interface ProductAttributes {
+  id?: number;
+  name: string;
+  sku: string;
+  realStock: number;
+  virtualStock: number;
+  reservedStock: number;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+```
+
+### Regras de Negócio
+
+<Warning>
+**Estoque Virtual**: Sempre calculado como 50% do estoque real
+</Warning>
+
+<Info>
+**Estoque Disponível**: Virtual Stock - Reserved Stock
+</Info>
+
+## Adicionando Novos Endpoints
+
+### 1. Criar a Rota
+
+```typescript
+// src/routes/stockRoutes.ts
+router.get('/api/stock/report', stockController.getStockReport);
+```
+
+### 2. Implementar o Controller
+
+```typescript
+// src/controllers/stockController.ts
+export const getStockReport = async (req: Request, res: Response) => {
+  try {
+    const report = await stockService.generateReport();
+    res.json({
+      success: true,
+      data: report
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      error: error.message
+    });
+  }
+};
+```
+
+### 3. Adicionar Lógica no Service
+
+```typescript
+// src/services/stockService.ts
+export const generateReport = async () => {
+  const products = await Product.findAll();
+  
+  return {
+    totalProducts: products.length,
+    totalRealStock: products.reduce((sum, p) => sum + p.realStock, 0),
+    totalVirtualStock: products.reduce((sum, p) => sum + p.virtualStock, 0),
+    totalReservedStock: products.reduce((sum, p) => sum + p.reservedStock, 0)
+  };
+};
+```
+
+## Configuração de Banco de Dados
+
+### SQLite (Desenvolvimento)
+
+```typescript
+// .env
+DB_DIALECT=sqlite
+DB_STORAGE=./database.sqlite
+```
+
+### MySQL (Produção)
+
+```typescript
+// .env
+DB_DIALECT=mysql
+DB_HOST=localhost
+DB_PORT=3306
+DB_NAME=stock_db
+DB_USER=root
+DB_PASS=password
+```
+
+## Criando Migrações
+
+### Gerar Nova Migração
+
+```bash
+npx sequelize-cli migration:generate --name add-description-to-products
+```
+
+### Exemplo de Migração
+
+```typescript
+module.exports = {
+  up: async (queryInterface, Sequelize) => {
+    await queryInterface.addColumn('Products', 'description', {
+      type: Sequelize.TEXT,
+      allowNull: true
+    });
+  },
+
+  down: async (queryInterface, Sequelize) => {
+    await queryInterface.removeColumn('Products', 'description');
+  }
+};
+```
+
+## Testes
+
+### Estrutura de Testes
+
+Crie testes para seus serviços:
+
+```typescript
+// tests/stockService.test.ts
+import { stockService } from '../src/services/stockService';
+import { Product } from '../src/models/Product';
+
+describe('Stock Service', () => {
+  beforeEach(async () => {
+    await Product.destroy({ where: {} });
+  });
+
+  it('should reserve stock correctly', async () => {
+    // Criar produto de teste
+    const product = await Product.create({
+      name: 'Test Product',
+      sku: 'TEST-001',
+      realStock: 100,
+      virtualStock: 50,
+      reservedStock: 0
+    });
+
+    // Testar reserva
+    const result = await stockService.reserveStock(product.id, 10);
+    
+    expect(result.success).toBe(true);
+    expect(result.reservedStock).toBe(10);
+  });
+});
+```
+
+## Debugging
+
+### Configuração do VS Code
+
+Crie `.vscode/launch.json`:
+
+```json
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug TS Node",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/src/server.ts",
+      "runtimeArgs": ["-r", "ts-node/register"],
+      "env": {
+        "NODE_ENV": "development"
+      }
+    }
+  ]
+}
+```
+
+## Logs e Monitoramento
+
+### Adicionando Logs
+
+```typescript
+import winston from 'winston';
+
+const logger = winston.createLogger({
+  level: 'info',
+  format: winston.format.json(),
+  transports: [
+    new winston.transports.File({ filename: 'error.log', level: 'error' }),
+    new winston.transports.Console()
+  ]
+});
+
+// Uso
+logger.info('Stock reserved', { productId: 1, quantity: 10 });
+```
+
+## Próximos Passos
+
+<CardGroup cols={2}>
+  <Card
+    title="Melhores Práticas"
+    icon="star"
+    href="/guides/best-practices"
+  >
+    Aprenda as melhores práticas de desenvolvimento
+  </Card>
+  <Card
+    title="Resolução de Problemas"
+    icon="wrench"
+    href="/guides/troubleshooting"
+  >
+    Solucione problemas comuns
+  </Card>
+</CardGroup>

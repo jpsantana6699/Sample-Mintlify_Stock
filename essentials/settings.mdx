@@ -1,0 +1,633 @@
+---
+title: "Configurações"
+description: "Como configurar sua documentação do Mintlify"
+---
+
+## Arquivo mint.json
+
+O arquivo `mint.json` é o coração da configuração do Mintlify. Ele define aparência, navegação e comportamento da documentação.
+
+### Configuração Básica
+
+```json
+{
+  "$schema": "https://mintlify.com/schema.json",
+  "name": "Sistema de Gerenciamento de Estoque",
+  "logo": {
+    "dark": "/logo/dark.svg",
+    "light": "/logo/light.svg"
+  },
+  "favicon": "/favicon.svg",
+  "colors": {
+    "primary": "#0D9373",
+    "light": "#07C983",
+    "dark": "#0D9373"
+  }
+}
+```
+
+## Cores e Tema
+
+### Paleta de Cores
+
+```json
+{
+  "colors": {
+    "primary": "#0D9373",
+    "light": "#07C983", 
+    "dark": "#0D9373",
+    "anchors": {
+      "from": "#0D9373",
+      "to": "#07C983"
+    }
+  }
+}
+```
+
+### Cores Personalizadas
+
+<CardGroup cols={4}>
+  <Card title="Primary" icon="circle">
+    <div style={{ backgroundColor: '#0D9373', width: '100%', height: '40px', borderRadius: '8px' }}></div>
+    #0D9373
+  </Card>
+  <Card title="Light" icon="circle">
+    <div style={{ backgroundColor: '#07C983', width: '100%', height: '40px', borderRadius: '8px' }}></div>
+    #07C983
+  </Card>
+  <Card title="Dark" icon="circle">
+    <div style={{ backgroundColor: '#0D9373', width: '100%', height: '40px', borderRadius: '8px' }}></div>
+    #0D9373
+  </Card>
+  <Card title="Anchor" icon="circle">
+    <div style={{ background: 'linear-gradient(45deg, #0D9373, #07C983)', width: '100%', height: '40px', borderRadius: '8px' }}></div>
+    Gradiente
+  </Card>
+</CardGroup>
+
+### Modo Escuro
+
+```json
+{
+  "modeToggle": {
+    "default": "light",
+    "isHidden": false
+  }
+}
+```
+
+## Navegação
+
+### Estrutura Básica
+
+```json
+{
+  "navigation": [
+    {
+      "group": "Começando",
+      "pages": [
+        "introduction",
+        "quickstart",
+        "development"
+      ]
+    },
+    {
+      "group": "API Documentation", 
+      "pages": [
+        "api-reference/introduction"
+      ]
+    }
+  ]
+}
+```
+
+### Navegação Aninhada
+
+```json
+{
+  "navigation": [
+    {
+      "group": "API Reference",
+      "pages": [
+        "api-reference/introduction",
+        {
+          "group": "Estoque",
+          "pages": [
+            "api-reference/endpoint/get-stock",
+            "api-reference/endpoint/reserve-stock",
+            "api-reference/endpoint/confirm-exit",
+            "api-reference/endpoint/cancel-reservation",
+            "api-reference/endpoint/update-stock"
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+## Topbar e Footer
+
+### Topbar Links
+
+```json
+{
+  "topbarLinks": [
+    {
+      "name": "Suporte", 
+      "url": "mailto:suporte@exemplo.com"
+    }
+  ],
+  "topbarCtaButton": {
+    "name": "Dashboard",
+    "url": "https://dashboard.exemplo.com"
+  }
+}
+```
+
+### Anchors (Links Externos)
+
+```json
+{
+  "anchors": [
+    {
+      "name": "GitHub",
+      "icon": "github", 
+      "url": "https://github.com/usuario/repositorio"
+    },
+    {
+      "name": "Discord",
+      "icon": "discord",
+      "url": "https://discord.gg/comunidade"
+    },
+    {
+      "name": "Blog",
+      "icon": "newspaper",
+      "url": "https://blog.exemplo.com"
+    }
+  ]
+}
+```
+
+### Footer Socials
+
+```json
+{
+  "footerSocials": {
+    "x": "https://x.com/usuario",
+    "github": "https://github.com/usuario", 
+    "linkedin": "https://linkedin.com/company/empresa"
+  }
+}
+```
+
+## Tabs (Abas)
+
+### Configuração de Tabs
+
+```json
+{
+  "tabs": [
+    {
+      "name": "API Reference",
+      "url": "api-reference"
+    },
+    {
+      "name": "Guias",
+      "url": "guides" 
+    },
+    {
+      "name": "SDKs",
+      "url": "sdks"
+    }
+  ]
+}
+```
+
+### Navegação com Tabs
+
+```json
+{
+  "navigation": [
+    {
+      "group": "Começando",
+      "pages": ["introduction", "quickstart"]
+    },
+    {
+      "group": "API Documentation",
+      "pages": ["api-reference/introduction"]
+    },
+    {
+      "group": "Estoque",
+      "pages": [
+        "api-reference/endpoint/get-stock",
+        "api-reference/endpoint/reserve-stock"
+      ]
+    },
+    {
+      "group": "Guias Práticos",
+      "pages": [
+        "guides/integration",
+        "guides/best-practices"
+      ]
+    }
+  ]
+}
+```
+
+## SEO e Metadados
+
+### Configuração SEO
+
+```json
+{
+  "metadata": {
+    "title": "Sistema de Estoque - Documentação",
+    "description": "Documentação completa do sistema de gerenciamento de estoque para marketplace",
+    "og:title": "Documentação - Sistema de Estoque",
+    "og:description": "API completa para gerenciamento de estoque com reservas e controle virtual",
+    "og:image": "/images/og-image.png",
+    "twitter:card": "summary_large_image"
+  }
+}
+```
+
+### Favicon
+
+```json
+{
+  "favicon": "/favicon.svg"
+}
+```
+
+## Analytics
+
+### Google Analytics
+
+```json
+{
+  "analytics": {
+    "ga4": {
+      "measurementId": "G-XXXXXXXXXX"
+    }
+  }
+}
+```
+
+### Outros Provedores
+
+```json
+{
+  "analytics": {
+    "gtm": {
+      "tagId": "GTM-XXXXXXX"
+    },
+    "posthog": {
+      "apiKey": "phc_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+  }
+}
+```
+
+## Feedback
+
+### Widget de Feedback
+
+```json
+{
+  "feedback": {
+    "thumbsRating": true,
+    "suggestEdit": true,
+    "raiseIssue": true
+  }
+}
+```
+
+### Configuração do GitHub
+
+```json
+{
+  "feedback": {
+    "suggestEdit": true,
+    "raiseIssue": true
+  },
+  "github": {
+    "owner": "seu-usuario",
+    "repo": "seu-repositorio"
+  }
+}
+```
+
+## Pesquisa
+
+### Configuração da Pesquisa
+
+```json
+{
+  "search": {
+    "prompt": "Pesquisar na documentação..."
+  }
+}
+```
+
+## Personalização Avançada
+
+### Custom CSS
+
+Crie um arquivo `styles.css` na raiz:
+
+```css
+/* styles.css */
+:root {
+  --primary-color: #0D9373;
+  --secondary-color: #07C983;
+}
+
+.custom-card {
+  border: 2px solid var(--primary-color);
+  border-radius: 12px;
+  padding: 1rem;
+}
+
+/* Personalizar componentes específicos */
+.mintlify-card {
+  box-shadow: 0 4px 20px rgba(13, 147, 115, 0.1);
+}
+```
+
+Referencie no `mint.json`:
+
+```json
+{
+  "css": ["styles.css"]
+}
+```
+
+### Custom JavaScript
+
+```javascript
+// custom.js
+document.addEventListener('DOMContentLoaded', function() {
+  // Adicionar tracking personalizado
+  window.dataLayer = window.dataLayer || [];
+  
+  // Tracking de cliques em links externos
+  document.querySelectorAll('a[href^="http"]').forEach(link => {
+    link.addEventListener('click', function() {
+      gtag('event', 'external_link_click', {
+        'link_url': this.href,
+        'link_text': this.textContent
+      });
+    });
+  });
+});
+```
+
+```json
+{
+  "script": ["custom.js"]
+}
+```
+
+## Configurações de API
+
+### API Playground
+
+```json
+{
+  "api": {
+    "baseUrl": "http://localhost:3000",
+    "auth": {
+      "method": "bearer"
+    },
+    "playground": {
+      "mode": "show"
+    }
+  }
+}
+```
+
+### OpenAPI Integration
+
+```json
+{
+  "openapi": [
+    {
+      "url": "https://api.exemplo.com/openapi.json",
+      "root": "api-reference"
+    }
+  ]
+}
+```
+
+## Configurações de Build
+
+### Redirecionamentos
+
+```json
+{
+  "redirects": [
+    {
+      "source": "/old-endpoint",
+      "destination": "/api-reference/endpoint/new-endpoint"
+    },
+    {
+      "source": "/docs/:path*",
+      "destination": "/:path*"
+    }
+  ]
+}
+```
+
+### Rewrites
+
+```json
+{
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "/api-reference/:path*"
+    }
+  ]
+}
+```
+
+## Versionamento
+
+### Múltiplas Versões
+
+```json
+{
+  "versions": ["v1", "v2", "v3"],
+  "version": "v3"
+}
+```
+
+### Estrutura de Pastas
+
+```
+/
+├── mint.json
+├── v1/
+│   ├── introduction.mdx
+│   └── api-reference/
+├── v2/
+│   ├── introduction.mdx
+│   └── api-reference/
+└── v3/
+    ├── introduction.mdx
+    └── api-reference/
+```
+
+## Configuração Completa
+
+<Expandable title="Exemplo de mint.json completo">
+
+```json
+{
+  "$schema": "https://mintlify.com/schema.json",
+  "name": "Sistema de Gerenciamento de Estoque",
+  "logo": {
+    "dark": "/logo/dark.svg",
+    "light": "/logo/light.svg"
+  },
+  "favicon": "/favicon.svg",
+  "colors": {
+    "primary": "#0D9373",
+    "light": "#07C983",
+    "dark": "#0D9373",
+    "anchors": {
+      "from": "#0D9373",
+      "to": "#07C983"
+    }
+  },
+  "topbarLinks": [
+    {
+      "name": "Suporte",
+      "url": "mailto:suporte@marketplace-stock.com"
+    }
+  ],
+  "topbarCtaButton": {
+    "name": "Dashboard",
+    "url": "https://dashboard.marketplace-stock.com"
+  },
+  "tabs": [
+    {
+      "name": "API Reference",
+      "url": "api-reference"
+    },
+    {
+      "name": "Guias",
+      "url": "guides"
+    }
+  ],
+  "anchors": [
+    {
+      "name": "GitHub",
+      "icon": "github",
+      "url": "https://github.com/jpsantana6699/sample-stock"
+    },
+    {
+      "name": "Community",
+      "icon": "slack",
+      "url": "https://discord.gg/comunidade"
+    }
+  ],
+  "navigation": [
+    {
+      "group": "Começando",
+      "pages": [
+        "introduction",
+        "quickstart",
+        "development"
+      ]
+    },
+    {
+      "group": "API Documentation",
+      "pages": [
+        "api-reference/introduction"
+      ]
+    },
+    {
+      "group": "Estoque",
+      "pages": [
+        "api-reference/endpoint/get-stock",
+        "api-reference/endpoint/reserve-stock",
+        "api-reference/endpoint/confirm-exit",
+        "api-reference/endpoint/cancel-reservation",
+        "api-reference/endpoint/update-stock"
+      ]
+    },
+    {
+      "group": "Guias Práticos",
+      "pages": [
+        "guides/integration",
+        "guides/best-practices",
+        "guides/troubleshooting"
+      ]
+    }
+  ],
+  "footerSocials": {
+    "x": "https://x.com/mintlify",
+    "github": "https://github.com/jpsantana6699",
+    "linkedin": "https://www.linkedin.com/company/mintsearch"
+  },
+  "feedback": {
+    "thumbsRating": true,
+    "suggestEdit": true,
+    "raiseIssue": true
+  },
+  "analytics": {
+    "ga4": {
+      "measurementId": "G-XXXXXXXXXX"
+    }
+  },
+  "api": {
+    "baseUrl": "http://localhost:3000",
+    "playground": {
+      "mode": "show"
+    }
+  },
+  "metadata": {
+    "title": "Sistema de Estoque - Documentação",
+    "description": "Documentação completa do sistema de gerenciamento de estoque",
+    "og:image": "/images/og-image.png"
+  }
+}
+```
+
+</Expandable>
+
+## Validação
+
+### Verificar Configuração
+
+```bash
+# Validar mint.json
+mintlify validate
+
+# Verificar links quebrados
+mintlify check-links
+
+# Preview local
+mintlify dev
+```
+
+## Próximos Passos
+
+<CardGroup cols={2}>
+  <Card
+    title="Navegação"
+    icon="compass"
+    href="/essentials/navigation"
+  >
+    Configure a estrutura de navegação da documentação
+  </Card>
+  <Card
+    title="Deploy"
+    icon="rocket"
+    href="/deployment"
+  >
+    Publique sua documentação online
+  </Card>
+</CardGroup>

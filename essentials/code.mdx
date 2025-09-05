@@ -1,0 +1,734 @@
+---
+title: "Exemplos de Código"
+description: "Como incluir e formatar exemplos de código na documentação"
+---
+
+## Blocos de Código Simples
+
+### Código Inline
+
+Use `backticks` para código inline, como `productId` ou `realStock`.
+
+```markdown
+Use `backticks` para código inline, como `productId` ou `realStock`.
+```
+
+### Blocos de Código
+
+Para blocos de código, use três backticks com a linguagem:
+
+```typescript
+// Exemplo de service
+export class StockService {
+  async getStock(productId: number): Promise<StockData> {
+    const product = await Product.findByPk(productId);
+    
+    if (!product) {
+      throw new Error('Produto não encontrado');
+    }
+    
+    return {
+      id: product.id,
+      realStock: product.realStock,
+      virtualStock: product.virtualStock,
+      reservedStock: product.reservedStock,
+      availableStock: product.virtualStock - product.reservedStock
+    };
+  }
+}
+```
+
+## CodeGroup para Múltiplas Linguagens
+
+Use `<CodeGroup>` para mostrar o mesmo exemplo em diferentes linguagens:
+
+<CodeGroup>
+
+```bash cURL
+curl --location --request GET 'http://localhost:3000/api/stock/1' \
+--header 'Content-Type: application/json'
+```
+
+```javascript JavaScript
+const response = await fetch('http://localhost:3000/api/stock/1', {
+  method: 'GET',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+const data = await response.json();
+console.log(data);
+```
+
+```python Python
+import requests
+
+url = 'http://localhost:3000/api/stock/1'
+headers = {
+    'Content-Type': 'application/json'
+}
+
+response = requests.get(url, headers=headers)
+data = response.json()
+print(data)
+```
+
+```php PHP
+<?php
+$curl = curl_init();
+
+curl_setopt_array($curl, array(
+  CURLOPT_URL => 'http://localhost:3000/api/stock/1',
+  CURLOPT_RETURNTRANSFER => true,
+  CURLOPT_HTTPHEADER => array(
+    'Content-Type: application/json'
+  ),
+));
+
+$response = curl_exec($curl);
+curl_close($curl);
+
+$data = json_decode($response, true);
+print_r($data);
+?>
+```
+
+```go Go
+package main
+
+import (
+    "encoding/json"
+    "fmt"
+    "io/ioutil"
+    "net/http"
+)
+
+func main() {
+    url := "http://localhost:3000/api/stock/1"
+    
+    req, _ := http.NewRequest("GET", url, nil)
+    req.Header.Add("Content-Type", "application/json")
+    
+    res, _ := http.DefaultClient.Do(req)
+    defer res.Body.Close()
+    
+    body, _ := ioutil.ReadAll(res.Body)
+    
+    var data map[string]interface{}
+    json.Unmarshal(body, &data)
+    
+    fmt.Println(data)
+}
+```
+
+</CodeGroup>
+
+```mdx
+<CodeGroup>
+
+```bash cURL
+curl --location --request GET 'http://localhost:3000/api/stock/1'
+```
+
+```javascript JavaScript
+const response = await fetch('http://localhost:3000/api/stock/1');
+const data = await response.json();
+```
+
+</CodeGroup>
+```
+
+## Exemplos com RequestExample e ResponseExample
+
+Para documentação de API, use os componentes especiais:
+
+<RequestExample>
+
+```bash cURL
+curl --location --request POST 'http://localhost:3000/api/stock/1/reserve' \
+--header 'Content-Type: application/json' \
+--data-raw '{
+  "quantity": 5
+}'
+```
+
+```javascript JavaScript
+const response = await fetch('http://localhost:3000/api/stock/1/reserve', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({
+    quantity: 5
+  })
+});
+
+const result = await response.json();
+console.log(result);
+```
+
+```python Python
+import requests
+import json
+
+url = 'http://localhost:3000/api/stock/1/reserve'
+payload = {
+    "quantity": 5
+}
+headers = {
+    'Content-Type': 'application/json'
+}
+
+response = requests.post(url, data=json.dumps(payload), headers=headers)
+result = response.json()
+print(result)
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json Sucesso
+{
+  "success": true,
+  "data": {
+    "productId": 1,
+    "quantityReserved": 5,
+    "totalReservedStock": 20,
+    "availableStock": 30,
+    "reservationId": "res_1642089600_1_5"
+  }
+}
+```
+
+```json Estoque Insuficiente
+{
+  "success": false,
+  "error": "Estoque insuficiente. Disponível: 3, Solicitado: 5",
+  "code": "INSUFFICIENT_STOCK",
+  "details": {
+    "available": 3,
+    "requested": 5
+  }
+}
+```
+
+```json Produto Não Encontrado
+{
+  "success": false,
+  "error": "Produto não encontrado",
+  "code": "PRODUCT_NOT_FOUND"
+}
+```
+
+</ResponseExample>
+
+## Código com Comentários Explicativos
+
+```typescript
+// src/controllers/stockController.ts
+export const stockController = {
+  // Método para consultar estoque de um produto
+  async getStock(req: Request, res: Response) {
+    try {
+      // Extrair ID do produto dos parâmetros da URL
+      const productId = parseInt(req.params.id);
+      
+      // Validar se o ID é válido
+      if (isNaN(productId) || productId <= 0) {
+        return res.status(400).json({
+          success: false,
+          error: 'ID do produto inválido',
+          code: 'INVALID_PRODUCT_ID'
+        });
+      }
+      
+      // Buscar produto no banco de dados
+      const product = await Product.findByPk(productId);
+      
+      // Verificar se o produto existe
+      if (!product) {
+        return res.status(404).json({
+          success: false,
+          error: 'Produto não encontrado',
+          code: 'PRODUCT_NOT_FOUND'
+        });
+      }
+      
+      // Calcular estoque disponível
+      const availableStock = product.virtualStock - product.reservedStock;
+      
+      // Retornar dados do estoque
+      res.json({
+        success: true,
+        data: {
+          id: product.id,
+          name: product.name,
+          sku: product.sku,
+          realStock: product.realStock,
+          virtualStock: product.virtualStock,
+          reservedStock: product.reservedStock,
+          availableStock: Math.max(0, availableStock),
+          createdAt: product.createdAt,
+          updatedAt: product.updatedAt
+        }
+      });
+      
+    } catch (error) {
+      // Log do erro para debugging
+      console.error('Erro ao consultar estoque:', error);
+      
+      // Retornar erro genérico
+      res.status(500).json({
+        success: false,
+        error: 'Erro interno do servidor',
+        code: 'INTERNAL_ERROR'
+      });
+    }
+  }
+};
+```
+
+## Exemplos de Configuração
+
+### Arquivo .env
+
+```bash
+# Configuração do Banco de Dados
+DB_HOST=localhost
+DB_PORT=3306
+DB_NAME=stock_db
+DB_USER=root
+DB_PASS=password
+
+# Para desenvolvimento com SQLite
+DB_DIALECT=sqlite
+DB_STORAGE=./database.sqlite
+
+# Para produção com MySQL
+# DB_DIALECT=mysql
+
+# Configuração do Servidor
+PORT=3000
+NODE_ENV=development
+
+# Configuração de Cache (opcional)
+REDIS_URL=redis://localhost:6379
+
+# Configuração de Logs
+LOG_LEVEL=info
+LOG_FILE=./logs/application.log
+
+# Configuração de Segurança
+JWT_SECRET=seu_jwt_secret_aqui
+API_KEY=sua_api_key_aqui
+```
+
+### package.json
+
+```json
+{
+  "name": "marketplace-stock-sample",
+  "version": "1.0.0",
+  "description": "Sistema de gerenciamento de estoque para marketplace",
+  "main": "dist/server.js",
+  "scripts": {
+    "start": "node dist/server.js",
+    "dev": "nodemon src/server.ts",
+    "build": "tsc",
+    "clean": "rm -rf dist",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "lint": "eslint src/**/*.ts",
+    "migrate": "npx sequelize-cli db:migrate",
+    "migrate:undo": "npx sequelize-cli db:migrate:undo"
+  },
+  "dependencies": {
+    "dotenv": "^17.2.1",
+    "express": "^4.18.2",
+    "mysql2": "^3.6.0",
+    "sequelize": "^6.33.0",
+    "sqlite3": "^5.1.7"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.17",
+    "@types/node": "^20.4.5",
+    "nodemon": "^3.0.1",
+    "typescript": "^5.1.6"
+  }
+}
+```
+
+## Exemplos de Integração
+
+### Classe para Integração com Shopify
+
+```javascript
+// src/integrations/ShopifyIntegration.js
+class ShopifyIntegration {
+  constructor(shopDomain, accessToken) {
+    this.shopDomain = shopDomain;
+    this.accessToken = accessToken;
+    this.baseURL = `https://${shopDomain}.myshopify.com/admin/api/2023-10`;
+  }
+  
+  /**
+   * Sincroniza estoque de um produto com o Shopify
+   * @param {number} productId - ID do produto no sistema local
+   * @param {number} shopifyVariantId - ID da variação no Shopify
+   */
+  async syncStock(productId, shopifyVariantId) {
+    try {
+      // Buscar estoque atual no sistema local
+      const stockResponse = await fetch(`http://localhost:3000/api/stock/${productId}`);
+      const stockData = await stockResponse.json();
+      
+      if (!stockData.success) {
+        throw new Error(`Erro ao buscar estoque: ${stockData.error}`);
+      }
+      
+      // Atualizar estoque no Shopify
+      const shopifyResponse = await fetch(
+        `${this.baseURL}/inventory_levels/set.json`,
+        {
+          method: 'POST',
+          headers: {
+            'X-Shopify-Access-Token': this.accessToken,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            inventory_item_id: shopifyVariantId,
+            available: stockData.data.availableStock,
+            location_id: process.env.SHOPIFY_LOCATION_ID
+          })
+        }
+      );
+      
+      if (!shopifyResponse.ok) {
+        throw new Error(`Erro Shopify: ${shopifyResponse.statusText}`);
+      }
+      
+      return {
+        success: true,
+        localStock: stockData.data.availableStock,
+        syncedAt: new Date()
+      };
+      
+    } catch (error) {
+      console.error('Erro na sincronização Shopify:', error);
+      return {
+        success: false,
+        error: error.message
+      };
+    }
+  }
+  
+  /**
+   * Webhook handler para pedidos do Shopify
+   * @param {Object} orderData - Dados do pedido do Shopify
+   */
+  async handleOrderCreated(orderData) {
+    const reservations = [];
+    
+    for (const lineItem of orderData.line_items) {
+      try {
+        // Mapear SKU do Shopify para ID do produto local
+        const productId = await this.getLocalProductId(lineItem.sku);
+        
+        if (!productId) {
+          console.warn(`Produto não encontrado para SKU: ${lineItem.sku}`);
+          continue;
+        }
+        
+        // Reservar estoque
+        const reserveResponse = await fetch(
+          `http://localhost:3000/api/stock/${productId}/reserve`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              quantity: lineItem.quantity,
+              orderId: orderData.id,
+              source: 'shopify'
+            })
+          }
+        );
+        
+        const reserveResult = await reserveResponse.json();
+        
+        reservations.push({
+          productId,
+          sku: lineItem.sku,
+          quantity: lineItem.quantity,
+          success: reserveResult.success,
+          reservationId: reserveResult.data?.reservationId
+        });
+        
+      } catch (error) {
+        console.error(`Erro ao reservar estoque para ${lineItem.sku}:`, error);
+        reservations.push({
+          sku: lineItem.sku,
+          success: false,
+          error: error.message
+        });
+      }
+    }
+    
+    return reservations;
+  }
+  
+  async getLocalProductId(sku) {
+    // Implementar mapeamento SKU -> ID do produto
+    // Por exemplo, consultar tabela de mapeamento
+    const mappingResponse = await fetch(`http://localhost:3000/api/products/by-sku/${sku}`);
+    
+    if (!mappingResponse.ok) {
+      return null;
+    }
+    
+    const product = await mappingResponse.json();
+    return product.data?.id;
+  }
+}
+
+// Exemplo de uso
+const shopify = new ShopifyIntegration(
+  process.env.SHOPIFY_SHOP_DOMAIN,
+  process.env.SHOPIFY_ACCESS_TOKEN
+);
+
+// Sincronizar estoque
+shopify.syncStock(1, 'shopify_variant_id');
+
+// Usar como webhook
+app.post('/webhooks/shopify/orders/create', async (req, res) => {
+  const reservations = await shopify.handleOrderCreated(req.body);
+  res.json({ success: true, reservations });
+});
+```
+
+## Exemplos de Testes
+
+### Teste Unitário
+
+```typescript
+// tests/services/StockService.test.ts
+import { StockService } from '../../src/services/StockService';
+import { Product } from '../../src/models/Product';
+
+// Mock do modelo Product
+jest.mock('../../src/models/Product');
+const MockedProduct = Product as jest.Mocked<typeof Product>;
+
+describe('StockService', () => {
+  let stockService: StockService;
+  
+  beforeEach(() => {
+    stockService = new StockService();
+    jest.clearAllMocks();
+  });
+  
+  describe('getStock', () => {
+    it('deve retornar dados do estoque quando produto existe', async () => {
+      // Arrange - Configurar dados de teste
+      const mockProduct = {
+        id: 1,
+        name: 'Produto Teste',
+        sku: 'TEST-001',
+        realStock: 100,
+        virtualStock: 50,
+        reservedStock: 10,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      };
+      
+      MockedProduct.findByPk.mockResolvedValue(mockProduct as any);
+      
+      // Act - Executar método
+      const result = await stockService.getStock(1);
+      
+      // Assert - Verificar resultado
+      expect(result.success).toBe(true);
+      expect(result.data).toEqual({
+        id: 1,
+        name: 'Produto Teste',
+        sku: 'TEST-001',
+        realStock: 100,
+        virtualStock: 50,
+        reservedStock: 10,
+        availableStock: 40, // 50 - 10
+        createdAt: mockProduct.createdAt,
+        updatedAt: mockProduct.updatedAt
+      });
+      
+      expect(MockedProduct.findByPk).toHaveBeenCalledWith(1);
+    });
+    
+    it('deve retornar erro quando produto não existe', async () => {
+      // Arrange
+      MockedProduct.findByPk.mockResolvedValue(null);
+      
+      // Act
+      const result = await stockService.getStock(999);
+      
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.error).toBe('Produto não encontrado');
+      expect(result.code).toBe('PRODUCT_NOT_FOUND');
+    });
+  });
+  
+  describe('reserveStock', () => {
+    it('deve reservar estoque com sucesso', async () => {
+      // Arrange
+      const mockProduct = {
+        id: 1,
+        virtualStock: 50,
+        reservedStock: 10,
+        update: jest.fn().mockResolvedValue(true)
+      };
+      
+      MockedProduct.findByPk.mockResolvedValue(mockProduct as any);
+      
+      // Act
+      const result = await stockService.reserveStock(1, 5);
+      
+      // Assert
+      expect(result.success).toBe(true);
+      expect(result.data.quantityReserved).toBe(5);
+      expect(mockProduct.update).toHaveBeenCalledWith({
+        reservedStock: 15 // 10 + 5
+      });
+    });
+    
+    it('deve falhar quando estoque insuficiente', async () => {
+      // Arrange
+      const mockProduct = {
+        id: 1,
+        virtualStock: 50,
+        reservedStock: 45 // Só 5 disponíveis
+      };
+      
+      MockedProduct.findByPk.mockResolvedValue(mockProduct as any);
+      
+      // Act
+      const result = await stockService.reserveStock(1, 10);
+      
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.error).toContain('Estoque insuficiente');
+      expect(result.code).toBe('INSUFFICIENT_STOCK');
+    });
+  });
+});
+```
+
+### Teste de Integração
+
+```typescript
+// tests/integration/stock.test.ts
+import request from 'supertest';
+import { app } from '../../src/server';
+import { sequelize } from '../../src/config/database';
+import { Product } from '../../src/models/Product';
+
+describe('Stock API Integration Tests', () => {
+  beforeAll(async () => {
+    await sequelize.sync({ force: true });
+  });
+  
+  afterAll(async () => {
+    await sequelize.close();
+  });
+  
+  beforeEach(async () => {
+    await Product.destroy({ where: {} });
+  });
+  
+  describe('GET /api/stock/:id', () => {
+    it('deve retornar estoque do produto', async () => {
+      // Criar produto de teste
+      const product = await Product.create({
+        name: 'Produto Teste',
+        sku: 'TEST-001',
+        realStock: 100,
+        virtualStock: 50,
+        reservedStock: 0
+      });
+      
+      // Fazer requisição
+      const response = await request(app)
+        .get(`/api/stock/${product.id}`)
+        .expect(200);
+      
+      // Verificar resposta
+      expect(response.body.success).toBe(true);
+      expect(response.body.data).toMatchObject({
+        id: product.id,
+        name: 'Produto Teste',
+        sku: 'TEST-001',
+        realStock: 100,
+        virtualStock: 50,
+        reservedStock: 0,
+        availableStock: 50
+      });
+    });
+    
+    it('deve retornar 404 para produto inexistente', async () => {
+      const response = await request(app)
+        .get('/api/stock/999')
+        .expect(404);
+      
+      expect(response.body.success).toBe(false);
+      expect(response.body.code).toBe('PRODUCT_NOT_FOUND');
+    });
+  });
+  
+  describe('POST /api/stock/:id/reserve', () => {
+    it('deve reservar estoque com sucesso', async () => {
+      // Criar produto
+      const product = await Product.create({
+        name: 'Produto Teste',
+        sku: 'TEST-002',
+        realStock: 100,
+        virtualStock: 50,
+        reservedStock: 0
+      });
+      
+      // Reservar estoque
+      const response = await request(app)
+        .post(`/api/stock/${product.id}/reserve`)
+        .send({ quantity: 10 })
+        .expect(200);
+      
+      // Verificar resposta
+      expect(response.body.success).toBe(true);
+      expect(response.body.data.quantityReserved).toBe(10);
+      
+      // Verificar banco de dados
+      const updatedProduct = await Product.findByPk(product.id);
+      expect(updatedProduct.reservedStock).toBe(10);
+    });
+  });
+});
+```
+
+## Próximos Passos
+
+<CardGroup cols={2}>
+  <Card
+    title="Uso de Imagens"
+    icon="image"
+    href="/essentials/images"
+  >
+    Como adicionar e otimizar imagens na documentação
+  </Card>
+  <Card
+    title="Configurações"
+    icon="gear"
+    href="/essentials/settings"
+  >
+    Configure sua documentação do Mintlify
+  </Card>
+</CardGroup>

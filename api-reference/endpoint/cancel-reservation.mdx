@@ -1,0 +1,439 @@
+---
+title: "Cancelar Reserva"
+api: "DELETE /api/stock/:id/reservation"
+description: "Cancela uma reserva de estoque e libera a quantidade reservada"
+---
+
+## Parâmetros da URL
+
+<ParamField path="id" type="number" required>
+  ID único do produto
+</ParamField>
+
+## Parâmetros do Body
+
+<ParamField body="quantity" type="number" required>
+  Quantidade a ser liberada da reserva
+</ParamField>
+
+<ParamField body="reservationId" type="string">
+  ID da reserva específica a ser cancelada (recomendado para controle)
+</ParamField>
+
+## Resposta
+
+<ResponseField name="success" type="boolean" required>
+  Indica se a operação foi bem-sucedida
+</ResponseField>
+
+<ResponseField name="data" type="object" required>
+  Dados do cancelamento
+  
+  <Expandable title="Propriedades da resposta">
+    <ResponseField name="productId" type="number" required>
+      ID do produto
+    </ResponseField>
+    
+    <ResponseField name="quantityReleased" type="number" required>
+      Quantidade liberada da reserva
+    </ResponseField>
+    
+    <ResponseField name="newReservedStock" type="number" required>
+      Novo total de estoque reservado
+    </ResponseField>
+    
+    <ResponseField name="newAvailableStock" type="number" required>
+      Novo estoque disponível após liberação
+    </ResponseField>
+    
+    <ResponseField name="cancelationId" type="string" required>
+      ID único do cancelamento (para auditoria)
+    </ResponseField>
+    
+    <ResponseField name="canceledReservationId" type="string">
+      ID da reserva que foi cancelada (se fornecido)
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<RequestExample>
+
+```bash curl
+curl --location --request DELETE 'http://localhost:3000/api/stock/1/reservation' \
+--header 'Content-Type: application/json' \
+--data-raw '{
+  "quantity": 5,
+  "reservationId": "res_1642089600_1_5"
+}'
+```
+
+```javascript
+const response = await fetch('http://localhost:3000/api/stock/1/reservation', {
+  method: 'DELETE',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({
+    quantity: 5,
+    reservationId: 'res_1642089600_1_5'
+  })
+});
+
+const data = await response.json();
+console.log(data);
+```
+
+```python
+import requests
+
+data = {
+    "quantity": 5,
+    "reservationId": "res_1642089600_1_5"
+}
+
+response = requests.delete(
+    'http://localhost:3000/api/stock/1/reservation',
+    json=data
+)
+
+result = response.json()
+print(result)
+```
+
+```php
+<?php
+$curl = curl_init();
+
+$data = json_encode(array(
+    "quantity" => 5,
+    "reservationId" => "res_1642089600_1_5"
+));
+
+curl_setopt_array($curl, array(
+  CURLOPT_URL => 'http://localhost:3000/api/stock/1/reservation',
+  CURLOPT_RETURNTRANSFER => true,
+  CURLOPT_CUSTOMREQUEST => 'DELETE',
+  CURLOPT_POSTFIELDS => $data,
+  CURLOPT_HTTPHEADER => array(
+    'Content-Type: application/json'
+  ),
+));
+
+$response = curl_exec($curl);
+curl_close($curl);
+
+$result = json_decode($response, true);
+print_r($result);
+?>
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json Reserva cancelada com sucesso
+{
+  "success": true,
+  "data": {
+    "productId": 1,
+    "quantityReleased": 5,
+    "newReservedStock": 15,
+    "newAvailableStock": 35,
+    "cancelationId": "cancel_1642090000_1_5",
+    "canceledReservationId": "res_1642089600_1_5"
+  }
+}
+```
+
+```json Reserva insuficiente
+{
+  "success": false,
+  "error": "Estoque reservado insuficiente. Reservado: 3, Solicitado: 5",
+  "code": "INSUFFICIENT_RESERVED_STOCK",
+  "details": {
+    "reserved": 3,
+    "requested": 5
+  }
+}
+```
+
+```json Quantidade inválida
+{
+  "success": false,
+  "error": "Quantidade deve ser maior que 0",
+  "code": "INVALID_QUANTITY"
+}
+```
+
+```json Produto não encontrado
+{
+  "success": false,
+  "error": "Produto não encontrado",
+  "code": "PRODUCT_NOT_FOUND"
+}
+```
+
+```json Reserva não encontrada
+{
+  "success": false,
+  "error": "Reserva não encontrada",
+  "code": "RESERVATION_NOT_FOUND"
+}
+```
+
+</ResponseExample>
+
+## Casos de Uso
+
+### 1. Cancelar Carrinho Abandonado
+
+```javascript
+async function cancelAbandonedCart(cartItems) {
+  const cancelations = [];
+  
+  for (const item of cartItems) {
+    try {
+      const response = await fetch(`/api/stock/${item.productId}/reservation`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          quantity: item.quantity,
+          reservationId: item.reservationId
+        })
+      });
+      
+      const result = await response.json();
+      cancelations.push({
+        productId: item.productId,
+        success: result.success,
+        cancelationId: result.data?.cancelationId,
+        error: result.error
+      });
+    } catch (error) {
+      cancelations.push({
+        productId: item.productId,
+        success: false,
+        error: 'Erro de conexão'
+      });
+    }
+  }
+  
+  return cancelations;
+}
+```
+
+### 2. Timeout Automático de Reservas
+
+```javascript
+class ReservationManager {
+  constructor() {
+    this.reservations = new Map();
+  }
+  
+  async createReservation(productId, quantity, timeoutMinutes = 15) {
+    // Fazer reserva
+    const response = await fetch(`/api/stock/${productId}/reserve`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ quantity })
+    });
+    
+    const result = await response.json();
+    
+    if (result.success) {
+      const reservationId = result.data.reservationId;
+      
+      // Configurar timeout para cancelamento automático
+      const timeoutId = setTimeout(async () => {
+        await this.cancelReservation(productId, quantity, reservationId);
+        this.reservations.delete(reservationId);
+      }, timeoutMinutes * 60 * 1000);
+      
+      // Armazenar informações da reserva
+      this.reservations.set(reservationId, {
+        productId,
+        quantity,
+        timeoutId,
+        createdAt: new Date()
+      });
+    }
+    
+    return result;
+  }
+  
+  async cancelReservation(productId, quantity, reservationId) {
+    const response = await fetch(`/api/stock/${productId}/reservation`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ quantity, reservationId })
+    });
+    
+    // Limpar timeout se cancelado manualmente
+    const reservation = this.reservations.get(reservationId);
+    if (reservation) {
+      clearTimeout(reservation.timeoutId);
+      this.reservations.delete(reservationId);
+    }
+    
+    return response.json();
+  }
+}
+```
+
+### 3. Cancelar Reserva em Falha de Pagamento
+
+```javascript
+async function handlePaymentFailure(orderData) {
+  console.log('Pagamento falhou, cancelando reservas...');
+  
+  const cancelationPromises = orderData.items.map(async (item) => {
+    try {
+      const response = await fetch(`/api/stock/${item.productId}/reservation`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          quantity: item.quantity,
+          reservationId: item.reservationId
+        })
+      });
+      
+      const result = await response.json();
+      
+      if (result.success) {
+        console.log(`Reserva cancelada para produto ${item.productId}`);
+      } else {
+        console.error(`Erro ao cancelar reserva: ${result.error}`);
+      }
+      
+      return result;
+    } catch (error) {
+      console.error(`Erro de conexão ao cancelar reserva: ${error}`);
+      return { success: false, error: error.message };
+    }
+  });
+  
+  const results = await Promise.all(cancelationPromises);
+  
+  return {
+    allCanceled: results.every(r => r.success),
+    results
+  };
+}
+```
+
+### 4. Sistema de Limpeza Periódica
+
+```javascript
+class ReservationCleanup {
+  constructor() {
+    // Executar limpeza a cada hora
+    setInterval(() => {
+      this.cleanupExpiredReservations();
+    }, 60 * 60 * 1000);
+  }
+  
+  async cleanupExpiredReservations() {
+    try {
+      // Buscar reservas expiradas (implementar no backend)
+      const expiredReservations = await this.getExpiredReservations();
+      
+      for (const reservation of expiredReservations) {
+        await fetch(`/api/stock/${reservation.productId}/reservation`, {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            quantity: reservation.quantity,
+            reservationId: reservation.id
+          })
+        });
+        
+        console.log(`Reserva expirada cancelada: ${reservation.id}`);
+      }
+    } catch (error) {
+      console.error('Erro na limpeza de reservas:', error);
+    }
+  }
+  
+  async getExpiredReservations() {
+    // Implementar busca por reservas expiradas
+    // Retorna array de reservas que ultrapassaram o tempo limite
+    return [];
+  }
+}
+```
+
+## Regras de Negócio
+
+<Warning>
+**Validação de Quantidade**: Só é possível liberar quantidade que esteja efetivamente reservada
+</Warning>
+
+<Info>
+**Atualização Imediata**: O estoque disponível é atualizado imediatamente após o cancelamento
+</Info>
+
+<Note>
+**Rastreabilidade**: Cada cancelamento gera um ID único para fins de auditoria
+</Note>
+
+## Efeitos da Operação
+
+### 1. Liberação da Reserva
+- O `reservedStock` é decrementado pela quantidade liberada
+
+### 2. Aumento do Estoque Disponível
+- O `availableStock` é aumentado pela quantidade liberada
+
+### 3. Manutenção dos Outros Estoques
+- O `realStock` e `virtualStock` permanecem inalterados
+
+## Códigos de Status
+
+| Status | Descrição |
+|--------|-----------|
+| 200 | Reserva cancelada com sucesso |
+| 400 | Dados inválidos (quantidade menor ou igual a 0) |
+| 404 | Produto ou reserva não encontrada |
+| 409 | Estoque reservado insuficiente |
+| 500 | Erro interno do servidor |
+
+## Fluxo de Cancelamento
+
+<Steps>
+  <Step title="Identificar Reserva">
+    Determine qual reserva deve ser cancelada
+  </Step>
+  
+  <Step title="Validar Quantidade">
+    Verifique se há quantidade suficiente reservada
+  </Step>
+  
+  <Step title="Cancelar Reserva">
+    Execute o cancelamento via API
+  </Step>
+  
+  <Step title="Atualizar Sistema">
+    Atualize o status no seu sistema local
+  </Step>
+</Steps>
+
+## Melhores Práticas
+
+<CardGroup cols={2}>
+  <Card title="Sempre usar reservationId" icon="id-card">
+    Para maior controle e rastreabilidade
+  </Card>
+  <Card title="Implementar timeout" icon="clock">
+    Para evitar reservas órfãs
+  </Card>
+  <Card title="Logs de auditoria" icon="file-text">
+    Registre todos os cancelamentos
+  </Card>
+  <Card title="Tratamento de erros" icon="exclamation-triangle">
+    Implemente retry para falhas de rede
+  </Card>
+</CardGroup>
+
+<Tip>
+Configure timeouts automáticos para evitar que reservas não confirmadas bloqueiem estoque indefinidamente
+</Tip>

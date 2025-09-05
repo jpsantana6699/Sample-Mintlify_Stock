@@ -1,0 +1,570 @@
+---
+title: "Resolução de Problemas"
+description: "Guia para identificar e resolver problemas comuns no Sistema de Gerenciamento de Estoque"
+---
+
+## Problemas Comuns
+
+### Problemas de Conexão
+
+<AccordionGroup>
+  <Accordion title="Erro de Conexão com Banco de Dados">
+    **Sintomas:**
+    - `ECONNREFUSED` errors
+    - `SequelizeConnectionError`
+    - Timeout errors
+    
+    **Soluções:**
+    
+    1. **Verificar Configuração:**
+    ```bash
+    # Verificar variáveis de ambiente
+    echo $DB_HOST
+    echo $DB_PORT
+    echo $DB_NAME
+    ```
+    
+    2. **Testar Conectividade:**
+    ```bash
+    # MySQL
+    mysql -h localhost -P 3306 -u root -p
+    
+    # SQLite
+    sqlite3 database.sqlite ".tables"
+    ```
+    
+    3. **Verificar Pool de Conexões:**
+    ```typescript
+    // src/config/database.ts
+    export const sequelizeConfig = {
+      pool: {
+        max: 20,      // Reduzir se necessário
+        min: 5,
+        acquire: 30000,
+        idle: 10000
+      }
+    };
+    ```
+  </Accordion>
+
+  <Accordion title="Erro de Timeout na API">
+    **Sintomas:**
+    - Requests lentos ou com timeout
+    - `ECONNRESET` errors
+    
+    **Soluções:**
+    
+    1. **Aumentar Timeout:**
+    ```typescript
+    // src/server.ts
+    server.timeout = 30000; // 30 segundos
+    ```
+    
+    2. **Otimizar Queries:**
+    ```typescript
+    // Usar índices apropriados
+    const product = await Product.findByPk(id, {
+      attributes: ['id', 'realStock', 'virtualStock', 'reservedStock']
+    });
+    ```
+    
+    3. **Implementar Cache:**
+    ```typescript
+    const cachedStock = await cache.get(`stock:${productId}`);
+    if (cachedStock) return cachedStock;
+    ```
+  </Accordion>
+</AccordionGroup>
+
+### Problemas de Estoque
+
+<AccordionGroup>
+  <Accordion title="Estoque Negativo">
+    **Sintomas:**
+    - `realStock` ou `reservedStock` com valores negativos
+    - Inconsistências nos cálculos
+    
+    **Diagnóstico:**
+    ```sql
+    -- Verificar produtos com estoque negativo
+    SELECT * FROM Products 
+    WHERE realStock < 0 
+       OR virtualStock < 0 
+       OR reservedStock < 0;
+    ```
+    
+    **Soluções:**
+    
+    1. **Correção Imediata:**
+    ```sql
+    -- Corrigir estoques negativos
+    UPDATE Products 
+    SET realStock = GREATEST(0, realStock),
+        reservedStock = GREATEST(0, reservedStock)
+    WHERE realStock < 0 OR reservedStock < 0;
+    
+    -- Recalcular estoque virtual
+    UPDATE Products 
+    SET virtualStock = realStock * 0.5;
+    ```
+    
+    2. **Prevenção:**
+    ```typescript
+    // Adicionar validação no service
+    if (newRealStock < product.reservedStock * 2) {
+      throw new Error('Estoque insuficiente para reservas existentes');
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="Divergência entre Real e Virtual">
+    **Sintomas:**
+    - `virtualStock` não é 50% do `realStock`
+    - Cálculos incorretos
+    
+    **Diagnóstico:**
+    ```sql
+    -- Encontrar divergências
+    SELECT id, realStock, virtualStock, 
+           (realStock * 0.5) as expected_virtual
+    FROM Products 
+    WHERE virtualStock != (realStock * 0.5);
+    ```
+    
+    **Correção:**
+    ```sql
+    -- Recalcular todos os estoques virtuais
+    UPDATE Products 
+    SET virtualStock = realStock * 0.5;
+    ```
+    
+    **Script de Manutenção:**
+    ```typescript
+    // src/scripts/fixStockCalculations.ts
+    export async function fixStockCalculations() {
+      const products = await Product.findAll();
+      
+      for (const product of products) {
+        const correctVirtualStock = Math.floor(product.realStock * 0.5);
+        
+        if (product.virtualStock !== correctVirtualStock) {
+          await product.update({ 
+            virtualStock: correctVirtualStock 
+          });
+          
+          console.log(`Fixed product ${product.id}: ${product.virtualStock} -> ${correctVirtualStock}`);
+        }
+      }
+    }
+    ```
+  </Accordion>
+</AccordionGroup>
+
+### Problemas de Performance
+
+<AccordionGroup>
+  <Accordion title="Queries Lentas">
+    **Sintomas:**
+    - Resposta lenta da API
+    - Alto uso de CPU/memória
+    
+    **Diagnóstico:**
+    ```typescript
+    // Habilitar logging de queries
+    const sequelize = new Sequelize({
+      logging: (sql, timing) => {
+        if (timing > 1000) { // Queries > 1s
+          console.warn(`Slow query (${timing}ms): ${sql}`);
+        }
+      },
+      benchmark: true
+    });
+    ```
+    
+    **Soluções:**
+    
+    1. **Adicionar Índices:**
+    ```sql
+    -- Índices recomendados
+    CREATE INDEX idx_product_sku ON Products(sku);
+    CREATE INDEX idx_stock_levels ON Products(realStock, virtualStock);
+    CREATE INDEX idx_updated_at ON Products(updatedAt);
+    ```
+    
+    2. **Otimizar Queries:**
+    ```typescript
+    // Evitar N+1 queries
+    const products = await Product.findAll({
+      attributes: ['id', 'realStock', 'virtualStock', 'reservedStock'],
+      where: { realStock: { [Op.gt]: 0 } }
+    });
+    ```
+    
+    3. **Implementar Paginação:**
+    ```typescript
+    const { page = 1, limit = 20 } = req.query;
+    const offset = (page - 1) * limit;
+    
+    const products = await Product.findAndCountAll({
+      limit,
+      offset,
+      order: [['updatedAt', 'DESC']]
+    });
+    ```
+  </Accordion>
+
+  <Accordion title="Memory Leaks">
+    **Sintomas:**
+    - Uso crescente de memória
+    - Performance degradada ao longo do tempo
+    
+    **Diagnóstico:**
+    ```bash
+    # Monitorar uso de memória
+    node --inspect server.js
+    
+    # Ou usar ferramentas como clinic.js
+    npm install -g clinic
+    clinic doctor -- node server.js
+    ```
+    
+    **Soluções:**
+    
+    1. **Gerenciar Conexões:**
+    ```typescript
+    // Sempre fechar conexões
+    try {
+      const result = await sequelize.query(sql);
+      return result;
+    } finally {
+      // Conexão é automaticamente retornada ao pool
+    }
+    ```
+    
+    2. **Limpar Event Listeners:**
+    ```typescript
+    process.on('SIGTERM', async () => {
+      await sequelize.close();
+      process.exit(0);
+    });
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Ferramentas de Diagnóstico
+
+### Health Check Avançado
+
+```typescript
+// src/utils/HealthChecker.ts
+export class HealthChecker {
+  async performFullCheck(): Promise<HealthReport> {
+    const checks = await Promise.allSettled([
+      this.checkDatabase(),
+      this.checkStockConsistency(),
+      this.checkSystemResources(),
+      this.checkExternalServices()
+    ]);
+    
+    return {
+      timestamp: new Date(),
+      overall: checks.every(check => check.status === 'fulfilled'),
+      details: {
+        database: this.getCheckResult(checks[0]),
+        stock: this.getCheckResult(checks[1]),
+        resources: this.getCheckResult(checks[2]),
+        external: this.getCheckResult(checks[3])
+      }
+    };
+  }
+  
+  private async checkStockConsistency(): Promise<ConsistencyReport> {
+    const inconsistencies = await sequelize.query(`
+      SELECT 
+        id,
+        realStock,
+        virtualStock,
+        reservedStock,
+        (realStock * 0.5) as expected_virtual,
+        CASE 
+          WHEN virtualStock != (realStock * 0.5) THEN 'virtual_mismatch'
+          WHEN reservedStock > virtualStock THEN 'over_reserved'
+          WHEN realStock < 0 THEN 'negative_real'
+          WHEN reservedStock < 0 THEN 'negative_reserved'
+          ELSE 'ok'
+        END as issue_type
+      FROM Products 
+      WHERE virtualStock != (realStock * 0.5)
+         OR reservedStock > virtualStock
+         OR realStock < 0
+         OR reservedStock < 0
+    `);
+    
+    return {
+      status: inconsistencies[0].length === 0 ? 'ok' : 'error',
+      issues: inconsistencies[0],
+      summary: {
+        totalProducts: await Product.count(),
+        inconsistentProducts: inconsistencies[0].length
+      }
+    };
+  }
+}
+```
+
+### Monitor de Performance
+
+```typescript
+// src/monitoring/PerformanceMonitor.ts
+export class PerformanceMonitor {
+  private static metrics = new Map<string, number[]>();
+  
+  static startTimer(operation: string): () => void {
+    const start = Date.now();
+    
+    return () => {
+      const duration = Date.now() - start;
+      this.recordMetric(operation, duration);
+    };
+  }
+  
+  static recordMetric(operation: string, duration: number) {
+    if (!this.metrics.has(operation)) {
+      this.metrics.set(operation, []);
+    }
+    
+    const operationMetrics = this.metrics.get(operation)!;
+    operationMetrics.push(duration);
+    
+    // Manter apenas os últimos 100 registros
+    if (operationMetrics.length > 100) {
+      operationMetrics.shift();
+    }
+  }
+  
+  static getStats(operation: string) {
+    const metrics = this.metrics.get(operation) || [];
+    
+    if (metrics.length === 0) return null;
+    
+    const sorted = [...metrics].sort((a, b) => a - b);
+    
+    return {
+      count: metrics.length,
+      avg: metrics.reduce((a, b) => a + b, 0) / metrics.length,
+      min: sorted[0],
+      max: sorted[sorted.length - 1],
+      p50: sorted[Math.floor(sorted.length * 0.5)],
+      p95: sorted[Math.floor(sorted.length * 0.95)],
+      p99: sorted[Math.floor(sorted.length * 0.99)]
+    };
+  }
+}
+
+// Usar no controller
+export const stockController = {
+  async getStock(req: Request, res: Response) {
+    const endTimer = PerformanceMonitor.startTimer('get_stock');
+    
+    try {
+      // ... lógica do controller
+      const result = await stockService.getStock(req.params.id);
+      res.json(result);
+    } finally {
+      endTimer();
+    }
+  }
+};
+```
+
+## Scripts de Manutenção
+
+### Limpeza de Reservas Expiradas
+
+```typescript
+// src/scripts/cleanupReservations.ts
+export async function cleanupExpiredReservations() {
+  const expiredThreshold = new Date(Date.now() - 30 * 60 * 1000); // 30 minutos
+  
+  // Simular limpeza (implementar baseado na estrutura de reservas)
+  const expiredReservations = await sequelize.query(`
+    SELECT product_id, reserved_quantity 
+    FROM reservations 
+    WHERE created_at < :threshold 
+      AND status = 'pending'
+  `, {
+    replacements: { threshold: expiredThreshold },
+    type: QueryTypes.SELECT
+  });
+  
+  for (const reservation of expiredReservations) {
+    await stockService.cancelReservation(
+      reservation.product_id,
+      reservation.reserved_quantity
+    );
+  }
+  
+  console.log(`Cleaned up ${expiredReservations.length} expired reservations`);
+}
+
+// Agendar execução
+setInterval(cleanupExpiredReservations, 5 * 60 * 1000); // A cada 5 minutos
+```
+
+### Backup e Restore
+
+```typescript
+// src/scripts/backup.ts
+export class BackupManager {
+  async createDatabaseBackup(): Promise<string> {
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const filename = `stock-backup-${timestamp}.sql`;
+    
+    const command = `mysqldump -h ${process.env.DB_HOST} -u ${process.env.DB_USER} -p${process.env.DB_PASS} ${process.env.DB_NAME} > backups/${filename}`;
+    
+    await exec(command);
+    
+    // Compactar backup
+    await exec(`gzip backups/${filename}`);
+    
+    return `${filename}.gz`;
+  }
+  
+  async restoreFromBackup(backupFile: string): Promise<void> {
+    // Descompactar se necessário
+    if (backupFile.endsWith('.gz')) {
+      await exec(`gunzip ${backupFile}`);
+      backupFile = backupFile.replace('.gz', '');
+    }
+    
+    const command = `mysql -h ${process.env.DB_HOST} -u ${process.env.DB_USER} -p${process.env.DB_PASS} ${process.env.DB_NAME} < ${backupFile}`;
+    
+    await exec(command);
+  }
+}
+```
+
+## Logs e Debugging
+
+### Estrutura de Logs
+
+```typescript
+// src/utils/Logger.ts
+export class Logger {
+  static logStockOperation(operation: string, productId: number, data: any) {
+    console.log(JSON.stringify({
+      timestamp: new Date().toISOString(),
+      level: 'INFO',
+      operation,
+      productId,
+      data,
+      requestId: this.getCurrentRequestId()
+    }));
+  }
+  
+  static logError(error: Error, context?: any) {
+    console.error(JSON.stringify({
+      timestamp: new Date().toISOString(),
+      level: 'ERROR',
+      message: error.message,
+      stack: error.stack,
+      context,
+      requestId: this.getCurrentRequestId()
+    }));
+  }
+}
+```
+
+### Debug Mode
+
+```typescript
+// src/config/debug.ts
+export const debugConfig = {
+  enabled: process.env.NODE_ENV === 'development' || process.env.DEBUG === 'true',
+  
+  logQueries: process.env.DEBUG_QUERIES === 'true',
+  
+  logRequests: process.env.DEBUG_REQUESTS === 'true',
+  
+  logStockOperations: process.env.DEBUG_STOCK === 'true'
+};
+
+// Middleware de debug
+export function debugMiddleware(req: Request, res: Response, next: NextFunction) {
+  if (debugConfig.logRequests) {
+    console.log(`[DEBUG] ${req.method} ${req.path}`, {
+      body: req.body,
+      query: req.query,
+      params: req.params
+    });
+  }
+  
+  next();
+}
+```
+
+## FAQ - Perguntas Frequentes
+
+<AccordionGroup>
+  <Accordion title="Por que o estoque virtual não está sendo atualizado?">
+    O estoque virtual é calculado automaticamente como 50% do estoque real. Se não está sendo atualizado:
+    
+    1. Verifique se as atualizações estão passando pelo service correto
+    2. Confirme se não há sobrescrita manual do campo
+    3. Execute o script de correção para recalcular todos os valores
+  </Accordion>
+
+  <Accordion title="Como lidar com reservas órfãs?">
+    Reservas órfãs podem ocorrer quando:
+    - O processo de confirmação falha
+    - O usuário abandona o carrinho
+    - Há falhas de rede
+    
+    **Solução:** Implemente um job que limpa reservas antigas automaticamente.
+  </Accordion>
+
+  <Accordion title="O que fazer quando a API está lenta?">
+    1. Verifique os logs para identificar queries lentas
+    2. Adicione índices apropriados no banco
+    3. Implemente cache para operações frequentes
+    4. Use connection pooling adequado
+    5. Considere pagination para listas grandes
+  </Accordion>
+
+  <Accordion title="Como fazer rollback de uma operação de estoque?">
+    Para operações críticas, implemente um padrão de compensação:
+    
+    ```typescript
+    // Salvar estado anterior
+    const previousState = await Product.findByPk(id);
+    
+    try {
+      // Executar operação
+      await updateStock(id, newQuantity);
+    } catch (error) {
+      // Rollback
+      await Product.update(previousState, { where: { id } });
+      throw error;
+    }
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Contato e Suporte
+
+Se você não conseguir resolver o problema com este guia:
+
+<CardGroup cols={2}>
+  <Card title="GitHub Issues" icon="github">
+    Abra uma issue no repositório oficial
+  </Card>
+  <Card title="Email Suporte" icon="envelope">
+    suporte@marketplace-stock.com
+  </Card>
+  <Card title="Documentação" icon="book">
+    Consulte a documentação completa
+  </Card>
+  <Card title="Community" icon="users">
+    Participe da comunidade no Discord
+  </Card>
+</CardGroup>

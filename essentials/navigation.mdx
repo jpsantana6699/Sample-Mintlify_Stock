@@ -1,0 +1,625 @@
+---
+title: "Navegação"
+description: "Como estruturar e organizar a navegação da documentação"
+---
+
+## Estrutura de Navegação
+
+A navegação no Mintlify é definida no arquivo `mint.json` através da propriedade `navigation`. Ela organiza o conteúdo em grupos lógicos e hierárquicos.
+
+### Estrutura Básica
+
+```json
+{
+  "navigation": [
+    {
+      "group": "Nome do Grupo",
+      "pages": [
+        "arquivo-sem-extensao",
+        "pasta/arquivo"
+      ]
+    }
+  ]
+}
+```
+
+## Grupos de Navegação
+
+### Grupo Simples
+
+```json
+{
+  "navigation": [
+    {
+      "group": "Começando",
+      "pages": [
+        "introduction",
+        "quickstart",
+        "development"
+      ]
+    }
+  ]
+}
+```
+
+Resultado:
+- **Começando**
+  - Introdução
+  - Início Rápido  
+  - Desenvolvimento
+
+### Múltiplos Grupos
+
+```json
+{
+  "navigation": [
+    {
+      "group": "Começando", 
+      "pages": [
+        "introduction",
+        "quickstart"
+      ]
+    },
+    {
+      "group": "API Reference",
+      "pages": [
+        "api-reference/introduction",
+        "api-reference/authentication"
+      ]
+    },
+    {
+      "group": "Guias",
+      "pages": [
+        "guides/integration",
+        "guides/best-practices"
+      ]
+    }
+  ]
+}
+```
+
+## Navegação Aninhada
+
+### Subgrupos
+
+```json
+{
+  "navigation": [
+    {
+      "group": "API Reference",
+      "pages": [
+        "api-reference/introduction",
+        {
+          "group": "Endpoints de Estoque",
+          "pages": [
+            "api-reference/endpoint/get-stock",
+            "api-reference/endpoint/reserve-stock",
+            "api-reference/endpoint/confirm-exit"
+          ]
+        },
+        {
+          "group": "Endpoints de Produto", 
+          "pages": [
+            "api-reference/endpoint/create-product",
+            "api-reference/endpoint/update-product",
+            "api-reference/endpoint/delete-product"
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+Resultado:
+- **API Reference**
+  - Introdução
+  - **Endpoints de Estoque**
+    - Consultar Estoque
+    - Reservar Estoque
+    - Confirmar Saída
+  - **Endpoints de Produto**
+    - Criar Produto
+    - Atualizar Produto
+    - Deletar Produto
+
+### Hierarquia Profunda
+
+```json
+{
+  "navigation": [
+    {
+      "group": "Desenvolvimento",
+      "pages": [
+        "development/introduction",
+        {
+          "group": "Backend",
+          "pages": [
+            "development/backend/setup",
+            {
+              "group": "APIs",
+              "pages": [
+                "development/backend/api/stock",
+                "development/backend/api/products",
+                "development/backend/api/users"
+              ]
+            },
+            {
+              "group": "Database",
+              "pages": [
+                "development/backend/database/models",
+                "development/backend/database/migrations"
+              ]
+            }
+          ]
+        },
+        {
+          "group": "Frontend",
+          "pages": [
+            "development/frontend/setup",
+            "development/frontend/components"
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+## Tabs (Abas)
+
+### Configuração de Tabs
+
+```json
+{
+  "tabs": [
+    {
+      "name": "API Reference",
+      "url": "api-reference"
+    },
+    {
+      "name": "Guias",
+      "url": "guides"
+    },
+    {
+      "name": "SDKs", 
+      "url": "sdks"
+    }
+  ]
+}
+```
+
+### Navegação com Tabs
+
+Quando você usa tabs, a navegação deve ser organizada por tab:
+
+```json
+{
+  "navigation": [
+    {
+      "group": "Começando",
+      "pages": [
+        "introduction",
+        "quickstart",
+        "development"
+      ]
+    },
+    {
+      "group": "Conceitos",
+      "pages": [
+        "essentials/markdown",
+        "essentials/code",
+        "essentials/images"
+      ]
+    },
+    {
+      "group": "API Documentation",
+      "pages": [
+        "api-reference/introduction"
+      ]
+    },
+    {
+      "group": "Estoque",
+      "pages": [
+        "api-reference/endpoint/get-stock",
+        "api-reference/endpoint/reserve-stock",
+        "api-reference/endpoint/confirm-exit",
+        "api-reference/endpoint/cancel-reservation",
+        "api-reference/endpoint/update-stock"
+      ]
+    },
+    {
+      "group": "Guias Práticos",
+      "pages": [
+        "guides/integration",
+        "guides/best-practices",
+        "guides/troubleshooting"
+      ]
+    }
+  ]
+}
+```
+
+## Melhores Práticas
+
+### 1. Organização Lógica
+
+<CardGroup cols={2}>
+  <Card title="✅ Bom" icon="check">
+    - Agrupe páginas relacionadas
+    - Use hierarquia clara
+    - Nomes descritivos
+    - Fluxo lógico de aprendizado
+  </Card>
+  <Card title="❌ Evite" icon="x">
+    - Grupos muito grandes
+    - Hierarquia muito profunda
+    - Nomes ambíguos
+    - Ordem aleatória
+  </Card>
+</CardGroup>
+
+### 2. Estrutura Recomendada
+
+```json
+{
+  "navigation": [
+    {
+      "group": "Começando",
+      "pages": [
+        "introduction",
+        "quickstart",
+        "installation"
+      ]
+    },
+    {
+      "group": "Conceitos Básicos",
+      "pages": [
+        "concepts/overview",
+        "concepts/architecture",
+        "concepts/data-models"
+      ]
+    },
+    {
+      "group": "API Reference",
+      "pages": [
+        "api/introduction",
+        {
+          "group": "Authentication",
+          "pages": [
+            "api/auth/login",
+            "api/auth/logout"
+          ]
+        },
+        {
+          "group": "Resources",
+          "pages": [
+            "api/resources/users",
+            "api/resources/products"
+          ]
+        }
+      ]
+    },
+    {
+      "group": "Guias Avançados",
+      "pages": [
+        "guides/integration",
+        "guides/deployment",
+        "guides/troubleshooting"
+      ]
+    }
+  ]
+}
+```
+
+### 3. Limites Recomendados
+
+| Elemento | Limite Recomendado |
+|----------|-------------------|
+| Páginas por grupo | 5-8 páginas |
+| Níveis de hierarquia | Máximo 3 níveis |
+| Subgrupos por grupo | 3-5 subgrupos |
+| Total de grupos principais | 5-7 grupos |
+
+## Navegação Contextual
+
+### Links Internos
+
+Use links relativos para navegar entre páginas:
+
+```markdown
+Veja também [Guia de Integração](/guides/integration) ou 
+[API Reference](/api-reference/introduction).
+```
+
+### Breadcrumbs
+
+O Mintlify gera breadcrumbs automaticamente baseado na estrutura de navegação:
+
+```
+Home > API Reference > Endpoints de Estoque > Consultar Estoque
+```
+
+### Navegação Anterior/Próxima
+
+Links automáticos baseados na ordem na navegação:
+
+```
+← Anterior: Introdução     |     Próximo: Reservar Estoque →
+```
+
+## Navegação Responsiva
+
+### Mobile
+
+A navegação se adapta automaticamente para dispositivos móveis:
+- Menu hamburger
+- Navegação em gaveta
+- Pesquisa integrada
+
+### Desktop
+
+- Sidebar fixa
+- Grupos expansíveis
+- Indicador de página atual
+
+## Ícones na Navegação
+
+### Ícones de Grupo
+
+```json
+{
+  "navigation": [
+    {
+      "group": "📚 Começando",
+      "pages": ["introduction", "quickstart"]
+    },
+    {
+      "group": "🔧 API Reference", 
+      "pages": ["api-reference/introduction"]
+    },
+    {
+      "group": "📖 Guias",
+      "pages": ["guides/integration"]
+    }
+  ]
+}
+```
+
+### Ícones Unicode
+
+```json
+{
+  "navigation": [
+    {
+      "group": "🚀 Getting Started",
+      "pages": ["introduction"]
+    },
+    {
+      "group": "⚡ Quick Actions",
+      "pages": ["quick-actions"]
+    },
+    {
+      "group": "🔍 Troubleshooting", 
+      "pages": ["troubleshooting"]
+    }
+  ]
+}
+```
+
+## Navegação Dinâmica
+
+### Baseada em Versão
+
+```json
+{
+  "versions": ["v1", "v2", "v3"],
+  "navigation": [
+    {
+      "group": "v3 Features",
+      "pages": [
+        "v3/new-endpoints",
+        "v3/breaking-changes"
+      ]
+    },
+    {
+      "group": "Core API",
+      "pages": [
+        "api/stocks",
+        "api/products"
+      ]
+    }
+  ]
+}
+```
+
+### Navegação Condicional
+
+Para diferentes audiências ou produtos:
+
+```json
+{
+  "navigation": [
+    {
+      "group": "Para Desenvolvedores",
+      "pages": [
+        "developers/api-reference",
+        "developers/sdks"
+      ]
+    },
+    {
+      "group": "Para Administradores",
+      "pages": [
+        "admin/dashboard",
+        "admin/user-management"
+      ]
+    }
+  ]
+}
+```
+
+## Personalização da Navegação
+
+### CSS Customizado
+
+```css
+/* Personalizar cores dos grupos */
+.sidebar-group-title {
+  color: #0D9373;
+  font-weight: 600;
+}
+
+/* Personalizar item ativo */
+.sidebar-item.active {
+  background-color: rgba(13, 147, 115, 0.1);
+  border-left: 3px solid #0D9373;
+}
+
+/* Personalizar hover */
+.sidebar-item:hover {
+  background-color: rgba(13, 147, 115, 0.05);
+}
+```
+
+## Exemplo Completo
+
+<Expandable title="Estrutura de navegação completa para sistema de estoque">
+
+```json
+{
+  "navigation": [
+    {
+      "group": "🚀 Começando",
+      "pages": [
+        "introduction",
+        "quickstart", 
+        "development"
+      ]
+    },
+    {
+      "group": "📖 Conceitos Essenciais",
+      "pages": [
+        "essentials/markdown",
+        "essentials/code",
+        "essentials/images",
+        "essentials/settings",
+        "essentials/navigation"
+      ]
+    },
+    {
+      "group": "🔧 API Documentation",
+      "pages": [
+        "api-reference/introduction"
+      ]
+    },
+    {
+      "group": "📦 Gestão de Estoque",
+      "pages": [
+        "api-reference/endpoint/get-stock",
+        "api-reference/endpoint/reserve-stock",
+        "api-reference/endpoint/confirm-exit",
+        "api-reference/endpoint/cancel-reservation",
+        "api-reference/endpoint/update-stock"
+      ]
+    },
+    {
+      "group": "🛠️ Produtos",
+      "pages": [
+        "api-reference/products/create",
+        "api-reference/products/list",
+        "api-reference/products/update",
+        "api-reference/products/delete"
+      ]
+    },
+    {
+      "group": "📚 Guias Práticos",
+      "pages": [
+        "guides/integration",
+        "guides/best-practices",
+        "guides/troubleshooting"
+      ]
+    },
+    {
+      "group": "🔗 Integrações",
+      "pages": [
+        "integrations/shopify",
+        "integrations/woocommerce",
+        "integrations/magento",
+        "integrations/custom"
+      ]
+    },
+    {
+      "group": "📊 Monitoramento",
+      "pages": [
+        "monitoring/health-checks",
+        "monitoring/metrics",
+        "monitoring/alerts"
+      ]
+    }
+  ]
+}
+```
+
+</Expandable>
+
+## Validação da Navegação
+
+### Checklist
+
+<Steps>
+  <Step title="Estrutura Lógica">
+    - [ ] Grupos bem definidos
+    - [ ] Hierarquia clara
+    - [ ] Ordem lógica de aprendizado
+  </Step>
+  
+  <Step title="Usabilidade">
+    - [ ] Nomes descritivos
+    - [ ] Não mais que 7±2 itens por grupo
+    - [ ] Navegação intuitiva
+  </Step>
+  
+  <Step title="Técnico">
+    - [ ] Todos os arquivos existem
+    - [ ] Caminhos corretos
+    - [ ] JSON válido
+  </Step>
+  
+  <Step title="Teste">
+    - [ ] Navegação funciona
+    - [ ] Links internos corretos
+    - [ ] Responsividade ok
+  </Step>
+</Steps>
+
+### Ferramentas de Validação
+
+```bash
+# Validar estrutura
+mintlify validate
+
+# Verificar links
+mintlify check-links
+
+# Preview local
+mintlify dev
+```
+
+## Próximos Passos
+
+<CardGroup cols={2}>
+  <Card
+    title="Deploy"
+    icon="rocket"
+    href="/deployment"
+  >
+    Publique sua documentação online
+  </Card>
+  <Card
+    title="Personalização"
+    icon="palette"
+    href="/customization"
+  >
+    Personalize aparência e comportamento
+  </Card>
+</CardGroup>

@@ -1,0 +1,368 @@
+---
+title: "Confirmar Saída"
+api: "POST /api/stock/:id/confirm-exit"
+description: "Confirma a saída de estoque e finaliza uma reserva"
+---
+
+## Parâmetros da URL
+
+<ParamField path="id" type="number" required>
+  ID único do produto
+</ParamField>
+
+## Parâmetros do Body
+
+<ParamField body="quantity" type="number" required>
+  Quantidade a ser confirmada como saída
+</ParamField>
+
+<ParamField body="reservationId" type="string">
+  ID da reserva a ser confirmada (opcional, mas recomendado)
+</ParamField>
+
+## Resposta
+
+<ResponseField name="success" type="boolean" required>
+  Indica se a operação foi bem-sucedida
+</ResponseField>
+
+<ResponseField name="data" type="object" required>
+  Dados da confirmação
+  
+  <Expandable title="Propriedades da resposta">
+    <ResponseField name="productId" type="number" required>
+      ID do produto
+    </ResponseField>
+    
+    <ResponseField name="quantityConfirmed" type="number" required>
+      Quantidade confirmada como saída
+    </ResponseField>
+    
+    <ResponseField name="newRealStock" type="number" required>
+      Novo estoque real após a saída
+    </ResponseField>
+    
+    <ResponseField name="newVirtualStock" type="number" required>
+      Novo estoque virtual (50% do real)
+    </ResponseField>
+    
+    <ResponseField name="newReservedStock" type="number" required>
+      Estoque reservado após liberação
+    </ResponseField>
+    
+    <ResponseField name="newAvailableStock" type="number" required>
+      Estoque disponível após a operação
+    </ResponseField>
+    
+    <ResponseField name="exitId" type="string" required>
+      ID único da saída registrada
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<RequestExample>
+
+```bash curl
+curl --location --request POST 'http://localhost:3000/api/stock/1/confirm-exit' \
+--header 'Content-Type: application/json' \
+--data-raw '{
+  "quantity": 5,
+  "reservationId": "res_1642089600_1_5"
+}'
+```
+
+```javascript
+const response = await fetch('http://localhost:3000/api/stock/1/confirm-exit', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({
+    quantity: 5,
+    reservationId: 'res_1642089600_1_5'
+  })
+});
+
+const data = await response.json();
+console.log(data);
+```
+
+```python
+import requests
+
+data = {
+    "quantity": 5,
+    "reservationId": "res_1642089600_1_5"
+}
+
+response = requests.post(
+    'http://localhost:3000/api/stock/1/confirm-exit',
+    json=data
+)
+
+result = response.json()
+print(result)
+```
+
+```php
+<?php
+$curl = curl_init();
+
+$data = json_encode(array(
+    "quantity" => 5,
+    "reservationId" => "res_1642089600_1_5"
+));
+
+curl_setopt_array($curl, array(
+  CURLOPT_URL => 'http://localhost:3000/api/stock/1/confirm-exit',
+  CURLOPT_RETURNTRANSFER => true,
+  CURLOPT_POST => true,
+  CURLOPT_POSTFIELDS => $data,
+  CURLOPT_HTTPHEADER => array(
+    'Content-Type: application/json'
+  ),
+));
+
+$response = curl_exec($curl);
+curl_close($curl);
+
+$result = json_decode($response, true);
+print_r($result);
+?>
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json Saída confirmada com sucesso
+{
+  "success": true,
+  "data": {
+    "productId": 1,
+    "quantityConfirmed": 5,
+    "newRealStock": 95,
+    "newVirtualStock": 47,
+    "newReservedStock": 15,
+    "newAvailableStock": 32,
+    "exitId": "exit_1642089800_1_5"
+  }
+}
+```
+
+```json Estoque insuficiente
+{
+  "success": false,
+  "error": "Estoque real insuficiente. Disponível: 3, Solicitado: 5",
+  "code": "INSUFFICIENT_REAL_STOCK",
+  "details": {
+    "realStock": 3,
+    "requested": 5
+  }
+}
+```
+
+```json Quantidade inválida
+{
+  "success": false,
+  "error": "Quantidade deve ser maior que 0",
+  "code": "INVALID_QUANTITY"
+}
+```
+
+```json Produto não encontrado
+{
+  "success": false,
+  "error": "Produto não encontrado",
+  "code": "PRODUCT_NOT_FOUND"
+}
+```
+
+</ResponseExample>
+
+## Casos de Uso
+
+### 1. Confirmar Venda Após Pagamento
+
+```javascript
+async function confirmSaleAfterPayment(productId, quantity, reservationId) {
+  try {
+    const response = await fetch(`/api/stock/${productId}/confirm-exit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ 
+        quantity,
+        reservationId 
+      })
+    });
+    
+    const result = await response.json();
+    
+    if (result.success) {
+      // Registrar a venda no sistema
+      await registerSale({
+        productId,
+        quantity,
+        exitId: result.data.exitId,
+        timestamp: new Date()
+      });
+      
+      return { success: true, exitId: result.data.exitId };
+    } else {
+      // Reverter pagamento se necessário
+      await revertPayment();
+      return { success: false, error: result.error };
+    }
+  } catch (error) {
+    return { success: false, error: 'Erro de conexão' };
+  }
+}
+```
+
+### 2. Processo Completo de Venda
+
+```javascript
+async function completeSaleProcess(cart) {
+  const results = [];
+  
+  try {
+    // 1. Confirmar todas as saídas
+    for (const item of cart) {
+      const response = await fetch(`/api/stock/${item.productId}/confirm-exit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          quantity: item.quantity,
+          reservationId: item.reservationId
+        })
+      });
+      
+      const result = await response.json();
+      results.push({
+        productId: item.productId,
+        success: result.success,
+        exitId: result.data?.exitId,
+        error: result.error
+      });
+    }
+    
+    // 2. Verificar se todas as confirmações foram bem-sucedidas
+    const allSuccessful = results.every(r => r.success);
+    
+    if (allSuccessful) {
+      return { success: true, exits: results };
+    } else {
+      // Reverter confirmações bem-sucedidas
+      await revertPartialExits(results.filter(r => r.success));
+      return { success: false, errors: results.filter(r => !r.success) };
+    }
+  } catch (error) {
+    return { success: false, error: 'Erro durante o processo de venda' };
+  }
+}
+```
+
+### 3. Confirmar Saída para Transferência
+
+```javascript
+async function confirmStockTransfer(productId, quantity, destinationStore) {
+  const response = await fetch(`/api/stock/${productId}/confirm-exit`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ quantity })
+  });
+  
+  const result = await response.json();
+  
+  if (result.success) {
+    // Registrar transferência
+    await registerTransfer({
+      productId,
+      quantity,
+      exitId: result.data.exitId,
+      destinationStore,
+      timestamp: new Date()
+    });
+    
+    // Notificar loja de destino
+    await notifyDestinationStore(destinationStore, {
+      productId,
+      quantity,
+      transferId: result.data.exitId
+    });
+  }
+  
+  return result;
+}
+```
+
+## Regras de Negócio
+
+<Warning>
+**Validação de Estoque Real**: A confirmação só é realizada se houver estoque real suficiente
+</Warning>
+
+<Info>
+**Atualização Automática**: O estoque virtual é automaticamente recalculado (50% do real)
+</Info>
+
+<Note>
+**Liberação de Reserva**: Se um reservationId for fornecido, a reserva correspondente será liberada
+</Note>
+
+## Efeitos da Operação
+
+### 1. Redução do Estoque Real
+- O `realStock` é decrementado pela quantidade confirmada
+
+### 2. Recálculo do Estoque Virtual
+- O `virtualStock` é automaticamente atualizado para 50% do novo `realStock`
+
+### 3. Liberação de Reserva (se aplicável)
+- Se `reservationId` for fornecido, a quantidade é liberada do `reservedStock`
+
+### 4. Atualização do Estoque Disponível
+- O `availableStock` é recalculado como `virtualStock - reservedStock`
+
+## Códigos de Status
+
+| Status | Descrição |
+|--------|-----------|
+| 200 | Saída confirmada com sucesso |
+| 400 | Dados inválidos (quantidade menor ou igual a 0) |
+| 404 | Produto não encontrado |
+| 409 | Estoque real insuficiente |
+| 500 | Erro interno do servidor |
+
+## Fluxo Recomendado
+
+<Steps>
+  <Step title="Reservar Estoque">
+    Use POST `/api/stock/:id/reserve` para reservar
+  </Step>
+  
+  <Step title="Processar Pagamento">
+    Processe o pagamento ou operação
+  </Step>
+  
+  <Step title="Confirmar Saída">
+    Use este endpoint para confirmar a saída
+  </Step>
+  
+  <Step title="Registrar Operação">
+    Registre a venda/transferência no seu sistema
+  </Step>
+</Steps>
+
+## Diferenças entre Reserva e Confirmação
+
+| Aspecto | Reserva | Confirmação |
+|---------|---------|-------------|
+| **Estoque Afetado** | Virtual (reservedStock) | Real (realStock) |
+| **Reversibilidade** | Facilmente reversível | Operação final |
+| **Propósito** | Garantir disponibilidade | Efetivar saída |
+| **Tempo** | Temporário | Permanente |
+
+<Tip>
+Sempre confirme saídas apenas após a conclusão bem-sucedida do pagamento ou processo
+</Tip>

@@ -1,0 +1,444 @@
+---
+title: "Markdown & MDX"
+description: "Como usar Markdown e MDX na documentação"
+---
+
+## Sintaxe Básica do Markdown
+
+### Títulos
+
+```markdown
+# Título Principal (H1)
+## Título Secundário (H2)  
+### Subtítulo (H3)
+#### Título Quaternário (H4)
+```
+
+### Formatação de Texto
+
+```markdown
+**Texto em negrito**
+*Texto em itálico*
+~~Texto riscado~~
+`Código inline`
+```
+
+**Resultado:**
+- **Texto em negrito**
+- *Texto em itálico*
+- ~~Texto riscado~~
+- `Código inline`
+
+### Listas
+
+```markdown
+# Lista não ordenada
+- Item 1
+- Item 2
+  - Subitem 2.1
+  - Subitem 2.2
+
+# Lista ordenada
+1. Primeiro item
+2. Segundo item
+3. Terceiro item
+```
+
+### Links e Imagens
+
+```markdown
+[Texto do link](https://exemplo.com)
+![Alt text da imagem](https://exemplo.com/imagem.jpg)
+```
+
+## Componentes MDX Especiais
+
+### Cards
+
+Use cards para destacar informações importantes:
+
+<CardGroup cols={2}>
+  <Card
+    title="API Endpoints"
+    icon="code"
+    href="/api-reference"
+  >
+    Explore todos os endpoints disponíveis
+  </Card>
+  <Card
+    title="Guias Práticos"
+    icon="book"
+    href="/guides"
+  >
+    Aprenda com exemplos práticos
+  </Card>
+</CardGroup>
+
+```mdx
+<CardGroup cols={2}>
+  <Card
+    title="API Endpoints"
+    icon="code"
+    href="/api-reference"
+  >
+    Explore todos os endpoints disponíveis
+  </Card>
+  <Card
+    title="Guias Práticos"
+    icon="book"
+    href="/guides"
+  >
+    Aprenda com exemplos práticos
+  </Card>
+</CardGroup>
+```
+
+### Callouts
+
+<Note>
+Esta é uma nota informativa. Use para dicas úteis.
+</Note>
+
+<Warning>
+Este é um aviso importante. Use para alertas críticos.
+</Warning>
+
+<Info>
+Esta é uma informação adicional. Use para contexto extra.
+</Info>
+
+<Tip>
+Esta é uma dica útil. Use para sugestões e melhores práticas.
+</Tip>
+
+```mdx
+<Note>
+Esta é uma nota informativa. Use para dicas úteis.
+</Note>
+
+<Warning>
+Este é um aviso importante. Use para alertas críticos.
+</Warning>
+
+<Info>
+Esta é uma informação adicional. Use para contexto extra.
+</Info>
+
+<Tip>
+Esta é uma dica útil. Use para sugestões e melhores práticas.
+</Tip>
+```
+
+### Accordion
+
+<AccordionGroup>
+  <Accordion title="Como funciona o estoque virtual?">
+    O estoque virtual é calculado como 50% do estoque real. Isso permite uma margem de segurança para vendas online enquanto mantém produtos disponíveis para a loja física.
+  </Accordion>
+  
+  <Accordion title="O que acontece quando o estoque acaba?">
+    Quando o estoque disponível chega a zero, novas reservas são rejeitadas automaticamente. O sistema retorna um erro informando sobre a indisponibilidade.
+  </Accordion>
+  
+  <Accordion title="Como cancelar uma reserva?">
+    Use o endpoint DELETE `/api/stock/:id/reservation` com a quantidade e o ID da reserva para liberar o estoque reservado.
+  </Accordion>
+</AccordionGroup>
+
+```mdx
+<AccordionGroup>
+  <Accordion title="Como funciona o estoque virtual?">
+    O estoque virtual é calculado como 50% do estoque real...
+  </Accordion>
+  
+  <Accordion title="O que acontece quando o estoque acaba?">
+    Quando o estoque disponível chega a zero...
+  </Accordion>
+</AccordionGroup>
+```
+
+### Steps
+
+<Steps>
+  <Step title="Instalar Dependências">
+    Execute `npm install` para instalar todas as dependências necessárias.
+  </Step>
+  
+  <Step title="Configurar Ambiente">
+    Crie um arquivo `.env` com as variáveis de configuração.
+  </Step>
+  
+  <Step title="Executar Migrações">
+    Execute `npx sequelize-cli db:migrate` para criar as tabelas.
+  </Step>
+  
+  <Step title="Iniciar Servidor">
+    Execute `npm run dev` para iniciar o servidor em modo desenvolvimento.
+  </Step>
+</Steps>
+
+```mdx
+<Steps>
+  <Step title="Instalar Dependências">
+    Execute `npm install` para instalar todas as dependências necessárias.
+  </Step>
+  
+  <Step title="Configurar Ambiente">
+    Crie um arquivo `.env` com as variáveis de configuração.
+  </Step>
+</Steps>
+```
+
+## Blocos de Código
+
+### Código com Múltiplas Linguagens
+
+<CodeGroup>
+
+```bash Terminal
+curl -X GET "http://localhost:3000/api/stock/1" \
+  -H "Content-Type: application/json"
+```
+
+```javascript JavaScript
+const response = await fetch('http://localhost:3000/api/stock/1');
+const data = await response.json();
+console.log(data);
+```
+
+```python Python
+import requests
+
+response = requests.get('http://localhost:3000/api/stock/1')
+data = response.json()
+print(data)
+```
+
+```php PHP
+<?php
+$response = file_get_contents('http://localhost:3000/api/stock/1');
+$data = json_decode($response, true);
+print_r($data);
+?>
+```
+
+</CodeGroup>
+
+```mdx
+<CodeGroup>
+
+```bash Terminal
+curl -X GET "http://localhost:3000/api/stock/1"
+```
+
+```javascript JavaScript
+const response = await fetch('http://localhost:3000/api/stock/1');
+```
+
+```python Python
+import requests
+response = requests.get('http://localhost:3000/api/stock/1')
+```
+
+</CodeGroup>
+```
+
+### Highlight de Código
+
+```typescript
+// src/services/stockService.ts
+export class StockService {
+  async reserveStock(productId: number, quantity: number) {
+    const product = await Product.findByPk(productId);
+    
+    if (!product) {
+      throw new Error('Produto não encontrado');
+    }
+    
+    if (product.availableStock < quantity) {
+      throw new Error('Estoque insuficiente');
+    }
+    
+    // Atualizar estoque reservado
+    await product.update({
+      reservedStock: product.reservedStock + quantity
+    });
+    
+    return {
+      success: true,
+      reservationId: `res_${Date.now()}_${productId}_${quantity}`
+    };
+  }
+}
+```
+
+## Tabelas
+
+### Tabela Simples
+
+| Endpoint | Método | Descrição |
+|----------|--------|-----------|
+| `/api/stock/:id` | GET | Consultar estoque |
+| `/api/stock/:id/reserve` | POST | Reservar estoque |
+| `/api/stock/:id/confirm-exit` | POST | Confirmar saída |
+| `/api/stock/:id/reservation` | DELETE | Cancelar reserva |
+
+```markdown
+| Endpoint | Método | Descrição |
+|----------|--------|-----------|
+| `/api/stock/:id` | GET | Consultar estoque |
+| `/api/stock/:id/reserve` | POST | Reservar estoque |
+```
+
+### Tabela com Cores
+
+| Status | Código | Descrição |
+|--------|---------|-----------|
+| ✅ Sucesso | 200 | Operação realizada com sucesso |
+| ⚠️ Erro Cliente | 400 | Dados inválidos enviados |
+| ❌ Não Encontrado | 404 | Recurso não existe |
+| 🚫 Erro Servidor | 500 | Erro interno do sistema |
+
+## Matemática (LaTeX)
+
+Para fórmulas matemáticas, você pode usar LaTeX:
+
+### Cálculo do Estoque Virtual
+
+$$\text{Estoque Virtual} = \text{Estoque Real} \times 0.5$$
+
+### Cálculo do Estoque Disponível
+
+$$\text{Estoque Disponível} = \text{Estoque Virtual} - \text{Estoque Reservado}$$
+
+```latex
+$$\text{Estoque Virtual} = \text{Estoque Real} \times 0.5$$
+```
+
+## Mermaid Diagrams
+
+```mermaid
+graph TD
+    A[Cliente] -->|Requisição| B[API Gateway]
+    B --> C[Controller]
+    C --> D[Service]
+    D --> E[Repository]
+    E --> F[Database]
+    
+    D -->|Evento| G[Event Bus]
+    G --> H[Webhook]
+    G --> I[Cache Update]
+```
+
+Para adicionar diagramas:
+
+````markdown
+```mermaid
+graph TD
+    A[Cliente] -->|Requisição| B[API Gateway]
+    B --> C[Controller]
+    C --> D[Service]
+```
+````
+
+## Componentes Customizados
+
+### Frame
+
+<Frame>
+  <img src="/images/api-flow.png" alt="Fluxo da API" />
+</Frame>
+
+```mdx
+<Frame>
+  <img src="/images/api-flow.png" alt="Fluxo da API" />
+</Frame>
+```
+
+### Expandable
+
+<Expandable title="Ver detalhes da implementação">
+
+```typescript
+export class StockService {
+  async getStock(productId: number) {
+    const product = await Product.findByPk(productId);
+    
+    if (!product) {
+      throw new ProductNotFoundError(productId);
+    }
+    
+    return {
+      id: product.id,
+      realStock: product.realStock,
+      virtualStock: product.virtualStock,
+      reservedStock: product.reservedStock,
+      availableStock: product.virtualStock - product.reservedStock
+    };
+  }
+}
+```
+
+</Expandable>
+
+```mdx
+<Expandable title="Ver detalhes da implementação">
+  Conteúdo expandível aqui...
+</Expandable>
+```
+
+## Dicas para Documentação Efetiva
+
+### 1. Use Hierarquia Clara
+
+```markdown
+# Título Principal
+## Seção Principal
+### Subseção
+#### Detalhes Específicos
+```
+
+### 2. Combine Texto com Exemplos
+
+Sempre que possível, combine explicações teóricas com exemplos práticos de código.
+
+### 3. Use Callouts Apropriados
+
+- `<Note>` para informações gerais
+- `<Warning>` para avisos importantes
+- `<Info>` para contexto adicional
+- `<Tip>` para dicas e melhores práticas
+
+### 4. Organize com Cards
+
+Use `<CardGroup>` para organizar links relacionados de forma visual.
+
+### 5. Quebre Processos em Steps
+
+Use `<Steps>` para guias passo-a-passo claros e fáceis de seguir.
+
+## Próximos Passos
+
+<CardGroup cols={3}>
+  <Card
+    title="Exemplos de Código"
+    icon="code"
+    href="/essentials/code"
+  >
+    Veja exemplos de código detalhados
+  </Card>
+  <Card
+    title="Uso de Imagens"
+    icon="image"
+    href="/essentials/images"
+  >
+    Como adicionar e otimizar imagens
+  </Card>
+  <Card
+    title="Configurações"
+    icon="gear"
+    href="/essentials/settings"
+  >
+    Configure sua documentação
+  </Card>
+</CardGroup>

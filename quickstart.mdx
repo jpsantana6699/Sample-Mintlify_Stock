@@ -1,0 +1,180 @@
+---
+title: 'Início Rápido'
+description: 'Configure o sistema de estoque em minutos'
+---
+
+## Pré-requisitos
+
+Antes de começar, certifique-se de ter instalado:
+
+<Card title="Node.js" icon="node-js">
+  Versão 18 ou superior
+</Card>
+
+<Card title="NPM ou Yarn" icon="package">
+  Gerenciador de pacotes
+</Card>
+
+<Card title="Git" icon="git-alt">
+  Para clonar o repositório
+</Card>
+
+## Instalação
+
+<Steps>
+  <Step title="Clone o repositório">
+    ```bash
+    git clone https://github.com/jpsantana6699/sample-stock.git
+    cd sample-stock
+    ```
+  </Step>
+  
+  <Step title="Instale as dependências">
+    ```bash
+    npm install
+    ```
+  </Step>
+  
+  <Step title="Configure as variáveis de ambiente">
+    Crie um arquivo `.env` na raiz do projeto:
+    
+    ```bash
+    # Banco de dados
+    DB_HOST=localhost
+    DB_PORT=3306
+    DB_NAME=stock_db
+    DB_USER=root
+    DB_PASS=password
+    
+    # Servidor
+    PORT=3000
+    NODE_ENV=development
+    
+    # Para desenvolvimento, use SQLite
+    DB_DIALECT=sqlite
+    DB_STORAGE=./database.sqlite
+    ```
+  </Step>
+  
+  <Step title="Execute as migrações">
+    ```bash
+    npm run build
+    npx sequelize-cli db:migrate
+    ```
+  </Step>
+  
+  <Step title="Inicie o servidor">
+    ```bash
+    # Desenvolvimento
+    npm run dev
+    
+    # Produção
+    npm run build
+    npm start
+    ```
+  </Step>
+</Steps>
+
+## Verificando a Instalação
+
+Após iniciar o servidor, você deve ver a seguinte mensagem:
+
+```
+🚀 Servidor rodando na porta 3000
+📊 Banco de dados conectado com sucesso
+```
+
+## Primeira Chamada à API
+
+Teste se tudo está funcionando:
+
+<CodeGroup>
+
+```bash curl
+curl --location --request GET 'http://localhost:3000/api/stock/1' \
+--header 'Content-Type: application/json'
+```
+
+```javascript fetch
+const response = await fetch('http://localhost:3000/api/stock/1');
+const data = await response.json();
+console.log(data);
+```
+
+</CodeGroup>
+
+<ResponseExample>
+
+```json Resposta de Sucesso
+{
+  "success": true,
+  "data": {
+    "id": 1,
+    "name": "Produto Exemplo",
+    "sku": "PROD-001",
+    "realStock": 100,
+    "virtualStock": 50,
+    "reservedStock": 10,
+    "availableStock": 40
+  }
+}
+```
+
+```json Produto não encontrado
+{
+  "success": false,
+  "error": "Produto não encontrado",
+  "code": "PRODUCT_NOT_FOUND"
+}
+```
+
+</ResponseExample>
+
+## Estrutura do Projeto
+
+```
+src/
+├── config/
+│   └── database.ts          # Configuração do banco
+├── controllers/
+│   └── stockController.ts   # Controladores das rotas
+├── models/
+│   └── Product.ts          # Modelo do produto
+├── routes/
+│   └── stockRoutes.ts      # Definição das rotas
+├── services/
+│   └── stockService.ts     # Lógica de negócio
+└── server.ts               # Servidor principal
+```
+
+## Scripts Disponíveis
+
+| Comando | Descrição |
+|---------|-----------|
+| `npm run dev` | Inicia o servidor em modo desenvolvimento |
+| `npm run build` | Compila o TypeScript para JavaScript |
+| `npm start` | Inicia o servidor compilado |
+| `npm run clean` | Remove a pasta `dist` |
+
+## Próximos Passos
+
+<CardGroup cols={2}>
+  <Card
+    title="Guia de Desenvolvimento"
+    icon="code"
+    href="/development"
+  >
+    Aprenda a desenvolver e personalizar o sistema
+  </Card>
+  <Card
+    title="Referência da API"
+    icon="webhook"
+    href="/api-reference"
+  >
+    Explore todos os endpoints disponíveis
+  </Card>
+</CardGroup>
+
+<Note>
+Para desenvolvimento, recomendamos usar SQLite que já vem configurado. Para produção, configure MySQL conforme mostrado no arquivo `.env`.
+</Note>

@@ -1,0 +1,216 @@
+---
+title: "Consultar Estoque"
+api: "GET /api/stock/:id"
+description: "Consulta informações detalhadas do estoque de um produto"
+---
+
+## Parâmetros
+
+<ParamField path="id" type="number" required>
+  ID único do produto
+</ParamField>
+
+## Resposta
+
+<ResponseField name="success" type="boolean" required>
+  Indica se a operação foi bem-sucedida
+</ResponseField>
+
+<ResponseField name="data" type="object" required>
+  Dados do produto
+  
+  <Expandable title="Propriedades do produto">
+    <ResponseField name="id" type="number" required>
+      ID único do produto
+    </ResponseField>
+    
+    <ResponseField name="name" type="string" required>
+      Nome do produto
+    </ResponseField>
+    
+    <ResponseField name="sku" type="string" required>
+      Código SKU do produto
+    </ResponseField>
+    
+    <ResponseField name="realStock" type="number" required>
+      Estoque físico real
+    </ResponseField>
+    
+    <ResponseField name="virtualStock" type="number" required>
+      Estoque virtual (50% do real)
+    </ResponseField>
+    
+    <ResponseField name="reservedStock" type="number" required>
+      Estoque reservado para pedidos
+    </ResponseField>
+    
+    <ResponseField name="availableStock" type="number" required>
+      Estoque disponível (virtual - reservado)
+    </ResponseField>
+    
+    <ResponseField name="createdAt" type="string" required>
+      Data de criação do produto
+    </ResponseField>
+    
+    <ResponseField name="updatedAt" type="string" required>
+      Data da última atualização
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<RequestExample>
+
+```bash curl
+curl --location --request GET 'http://localhost:3000/api/stock/1' \
+--header 'Content-Type: application/json'
+```
+
+```javascript
+const response = await fetch('http://localhost:3000/api/stock/1');
+const data = await response.json();
+console.log(data);
+```
+
+```python
+import requests
+
+response = requests.get('http://localhost:3000/api/stock/1')
+data = response.json()
+print(data)
+```
+
+```php
+<?php
+$curl = curl_init();
+
+curl_setopt_array($curl, array(
+  CURLOPT_URL => 'http://localhost:3000/api/stock/1',
+  CURLOPT_RETURNTRANSFER => true,
+  CURLOPT_HTTPHEADER => array(
+    'Content-Type: application/json'
+  ),
+));
+
+$response = curl_exec($curl);
+curl_close($curl);
+
+$data = json_decode($response, true);
+print_r($data);
+?>
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json Sucesso
+{
+  "success": true,
+  "data": {
+    "id": 1,
+    "name": "Smartphone Galaxy S23",
+    "sku": "SAMSUNG-S23-128GB",
+    "realStock": 100,
+    "virtualStock": 50,
+    "reservedStock": 15,
+    "availableStock": 35,
+    "createdAt": "2024-01-15T10:30:00.000Z",
+    "updatedAt": "2024-01-20T14:45:00.000Z"
+  }
+}
+```
+
+```json Produto não encontrado
+{
+  "success": false,
+  "error": "Produto não encontrado",
+  "code": "PRODUCT_NOT_FOUND"
+}
+```
+
+```json Erro interno
+{
+  "success": false,
+  "error": "Erro interno do servidor",
+  "code": "INTERNAL_ERROR"
+}
+```
+
+</ResponseExample>
+
+## Casos de Uso
+
+### 1. Verificar Disponibilidade
+
+Antes de permitir que um cliente adicione um produto ao carrinho:
+
+```javascript
+async function checkAvailability(productId, requestedQuantity) {
+  const response = await fetch(`/api/stock/${productId}`);
+  const { data } = await response.json();
+  
+  if (data.availableStock >= requestedQuantity) {
+    return { available: true, stock: data.availableStock };
+  } else {
+    return { available: false, stock: data.availableStock };
+  }
+}
+```
+
+### 2. Exibir Informações no Frontend
+
+```javascript
+async function displayProductStock(productId) {
+  const response = await fetch(`/api/stock/${productId}`);
+  const { data } = await response.json();
+  
+  return {
+    inStock: data.availableStock > 0,
+    quantity: data.availableStock,
+    lowStock: data.availableStock < 10,
+    outOfStock: data.availableStock === 0
+  };
+}
+```
+
+### 3. Relatório de Estoque
+
+```javascript
+async function generateStockReport(productIds) {
+  const promises = productIds.map(id => 
+    fetch(`/api/stock/${id}`).then(r => r.json())
+  );
+  
+  const results = await Promise.all(promises);
+  
+  return results.map(({ data }) => ({
+    sku: data.sku,
+    name: data.name,
+    available: data.availableStock,
+    reserved: data.reservedStock,
+    status: data.availableStock > 0 ? 'Em Estoque' : 'Esgotado'
+  }));
+}
+```
+
+## Códigos de Status
+
+| Status | Descrição |
+|--------|-----------|
+| 200 | Produto encontrado com sucesso |
+| 404 | Produto não encontrado |
+| 500 | Erro interno do servidor |
+
+## Notas Importantes
+
+<Warning>
+O campo `availableStock` é calculado dinamicamente como `virtualStock - reservedStock`
+</Warning>
+
+<Info>
+O `virtualStock` é sempre 50% do `realStock` e é atualizado automaticamente
+</Info>
+
+<Tip>
+Use este endpoint para verificar disponibilidade antes de permitir compras
+</Tip>

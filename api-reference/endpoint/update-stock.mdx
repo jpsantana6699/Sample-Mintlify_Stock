@@ -1,0 +1,490 @@
+---
+title: "Atualizar Estoque"
+api: "PUT /api/stock/:id"
+description: "Atualiza o estoque real de um produto e recalcula automaticamente o estoque virtual"
+---
+
+## Parâmetros da URL
+
+<ParamField path="id" type="number" required>
+  ID único do produto
+</ParamField>
+
+## Parâmetros do Body
+
+<ParamField body="realStock" type="number" required>
+  Nova quantidade de estoque real (deve ser >= 0)
+</ParamField>
+
+<ParamField body="reason" type="string">
+  Motivo da atualização (para auditoria)
+</ParamField>
+
+## Resposta
+
+<ResponseField name="success" type="boolean" required>
+  Indica se a operação foi bem-sucedida
+</ResponseField>
+
+<ResponseField name="data" type="object" required>
+  Dados após a atualização
+  
+  <Expandable title="Propriedades da resposta">
+    <ResponseField name="productId" type="number" required>
+      ID do produto
+    </ResponseField>
+    
+    <ResponseField name="previousRealStock" type="number" required>
+      Estoque real anterior
+    </ResponseField>
+    
+    <ResponseField name="newRealStock" type="number" required>
+      Novo estoque real
+    </ResponseField>
+    
+    <ResponseField name="newVirtualStock" type="number" required>
+      Novo estoque virtual (50% do real)
+    </ResponseField>
+    
+    <ResponseField name="reservedStock" type="number" required>
+      Estoque reservado (inalterado)
+    </ResponseField>
+    
+    <ResponseField name="newAvailableStock" type="number" required>
+      Novo estoque disponível
+    </ResponseField>
+    
+    <ResponseField name="difference" type="number" required>
+      Diferença aplicada (+ para aumento, - para redução)
+    </ResponseField>
+    
+    <ResponseField name="updateId" type="string" required>
+      ID único da atualização (para auditoria)
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<RequestExample>
+
+```bash curl
+curl --location --request PUT 'http://localhost:3000/api/stock/1' \
+--header 'Content-Type: application/json' \
+--data-raw '{
+  "realStock": 150,
+  "reason": "Reposição de estoque - chegada de mercadoria"
+}'
+```
+
+```javascript
+const response = await fetch('http://localhost:3000/api/stock/1', {
+  method: 'PUT',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({
+    realStock: 150,
+    reason: 'Reposição de estoque - chegada de mercadoria'
+  })
+});
+
+const data = await response.json();
+console.log(data);
+```
+
+```python
+import requests
+
+data = {
+    "realStock": 150,
+    "reason": "Reposição de estoque - chegada de mercadoria"
+}
+
+response = requests.put(
+    'http://localhost:3000/api/stock/1',
+    json=data
+)
+
+result = response.json()
+print(result)
+```
+
+```php
+<?php
+$curl = curl_init();
+
+$data = json_encode(array(
+    "realStock" => 150,
+    "reason" => "Reposição de estoque - chegada de mercadoria"
+));
+
+curl_setopt_array($curl, array(
+  CURLOPT_URL => 'http://localhost:3000/api/stock/1',
+  CURLOPT_RETURNTRANSFER => true,
+  CURLOPT_CUSTOMREQUEST => 'PUT',
+  CURLOPT_POSTFIELDS => $data,
+  CURLOPT_HTTPHEADER => array(
+    'Content-Type: application/json'
+  ),
+));
+
+$response = curl_exec($curl);
+curl_close($curl);
+
+$result = json_decode($response, true);
+print_r($result);
+?>
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json Estoque atualizado com sucesso
+{
+  "success": true,
+  "data": {
+    "productId": 1,
+    "previousRealStock": 100,
+    "newRealStock": 150,
+    "newVirtualStock": 75,
+    "reservedStock": 20,
+    "newAvailableStock": 55,
+    "difference": 50,
+    "updateId": "update_1642090200_1_150"
+  }
+}
+```
+
+```json Estoque reduzido
+{
+  "success": true,
+  "data": {
+    "productId": 1,
+    "previousRealStock": 100,
+    "newRealStock": 80,
+    "newVirtualStock": 40,
+    "reservedStock": 20,
+    "newAvailableStock": 20,
+    "difference": -20,
+    "updateId": "update_1642090300_1_80"
+  }
+}
+```
+
+```json Estoque inválido
+{
+  "success": false,
+  "error": "Estoque real não pode ser negativo",
+  "code": "INVALID_STOCK_VALUE"
+}
+```
+
+```json Produto não encontrado
+{
+  "success": false,
+  "error": "Produto não encontrado",
+  "code": "PRODUCT_NOT_FOUND"
+}
+```
+
+```json Conflito com reservas
+{
+  "success": false,
+  "error": "Não é possível reduzir estoque abaixo das reservas existentes",
+  "code": "STOCK_BELOW_RESERVATIONS",
+  "details": {
+    "requestedStock": 15,
+    "reservedStock": 20,
+    "minimumRequired": 40
+  }
+}
+```
+
+</ResponseExample>
+
+## Casos de Uso
+
+### 1. Reposição de Estoque
+
+```javascript
+async function replenishStock(productId, newQuantity, supplier) {
+  try {
+    const response = await fetch(`/api/stock/${productId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        realStock: newQuantity,
+        reason: `Reposição via ${supplier} - Nota fiscal #${Date.now()}`
+      })
+    });
+    
+    const result = await response.json();
+    
+    if (result.success) {
+      // Registrar entrada no sistema
+      await registerStockEntry({
+        productId,
+        quantity: result.data.difference,
+        supplier,
+        updateId: result.data.updateId,
+        timestamp: new Date()
+      });
+      
+      // Notificar equipe sobre nova disponibilidade
+      if (result.data.difference > 0) {
+        await notifyStockIncrease(productId, result.data.difference);
+      }
+      
+      return { success: true, updateId: result.data.updateId };
+    } else {
+      return { success: false, error: result.error };
+    }
+  } catch (error) {
+    return { success: false, error: 'Erro de conexão' };
+  }
+}
+```
+
+### 2. Ajuste por Inventário
+
+```javascript
+async function adjustStockByInventory(inventoryResults) {
+  const adjustments = [];
+  
+  for (const item of inventoryResults) {
+    try {
+      // Buscar estoque atual
+      const currentStockResponse = await fetch(`/api/stock/${item.productId}`);
+      const { data: currentStock } = await currentStockResponse.json();
+      
+      // Verificar se precisa ajustar
+      if (currentStock.realStock !== item.countedQuantity) {
+        const response = await fetch(`/api/stock/${item.productId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            realStock: item.countedQuantity,
+            reason: `Ajuste por inventário - ${item.inventoryDate}`
+          })
+        });
+        
+        const result = await response.json();
+        adjustments.push({
+          productId: item.productId,
+          success: result.success,
+          difference: result.data?.difference,
+          updateId: result.data?.updateId,
+          error: result.error
+        });
+      }
+    } catch (error) {
+      adjustments.push({
+        productId: item.productId,
+        success: false,
+        error: 'Erro de conexão'
+      });
+    }
+  }
+  
+  return adjustments;
+}
+```
+
+### 3. Correção de Estoque por Avaria
+
+```javascript
+async function adjustForDamage(productId, damagedQuantity, damageReason) {
+  try {
+    // Buscar estoque atual
+    const currentStockResponse = await fetch(`/api/stock/${productId}`);
+    const { data: currentStock } = await currentStockResponse.json();
+    
+    const newStock = Math.max(0, currentStock.realStock - damagedQuantity);
+    
+    const response = await fetch(`/api/stock/${productId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        realStock: newStock,
+        reason: `Ajuste por avaria: ${damageReason}`
+      })
+    });
+    
+    const result = await response.json();
+    
+    if (result.success) {
+      // Registrar perda no sistema
+      await registerStockLoss({
+        productId,
+        quantity: damagedQuantity,
+        reason: damageReason,
+        updateId: result.data.updateId,
+        timestamp: new Date()
+      });
+    }
+    
+    return result;
+  } catch (error) {
+    return { success: false, error: 'Erro de conexão' };
+  }
+}
+```
+
+### 4. Sincronização com Sistema Externo
+
+```javascript
+class StockSynchronizer {
+  constructor(externalSystemAPI) {
+    this.externalAPI = externalSystemAPI;
+  }
+  
+  async syncAllProducts() {
+    try {
+      // Buscar estoques do sistema externo
+      const externalStocks = await this.externalAPI.getAllStocks();
+      
+      const syncResults = [];
+      
+      for (const externalStock of externalStocks) {
+        const result = await this.syncSingleProduct(
+          externalStock.productId,
+          externalStock.quantity
+        );
+        syncResults.push(result);
+      }
+      
+      return {
+        success: true,
+        totalSynced: syncResults.filter(r => r.success).length,
+        totalErrors: syncResults.filter(r => !r.success).length,
+        results: syncResults
+      };
+    } catch (error) {
+      return { success: false, error: 'Erro na sincronização' };
+    }
+  }
+  
+  async syncSingleProduct(productId, externalQuantity) {
+    try {
+      const response = await fetch(`/api/stock/${productId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          realStock: externalQuantity,
+          reason: 'Sincronização com sistema externo'
+        })
+      });
+      
+      const result = await response.json();
+      
+      return {
+        productId,
+        success: result.success,
+        updateId: result.data?.updateId,
+        difference: result.data?.difference,
+        error: result.error
+      };
+    } catch (error) {
+      return {
+        productId,
+        success: false,
+        error: 'Erro de conexão'
+      };
+    }
+  }
+}
+```
+
+## Regras de Negócio
+
+<Warning>
+**Validação de Reservas**: Não é possível definir estoque real menor que as reservas existentes
+</Warning>
+
+<Info>
+**Recálculo Automático**: O estoque virtual é sempre recalculado como 50% do estoque real
+</Info>
+
+<Note>
+**Auditoria**: Cada atualização gera um ID único e pode incluir motivo para rastreabilidade
+</Note>
+
+## Validações Aplicadas
+
+### 1. Estoque Mínimo
+- O estoque real não pode ser negativo
+
+### 2. Conflito com Reservas
+- O estoque virtual resultante deve ser suficiente para cobrir reservas existentes
+
+### 3. Integridade dos Dados
+- Verificações de tipo e formato dos dados
+
+## Efeitos da Operação
+
+### 1. Atualização do Estoque Real
+- Define o novo valor do `realStock`
+
+### 2. Recálculo do Estoque Virtual
+- `virtualStock` = `realStock` * 0.5
+
+### 3. Atualização do Estoque Disponível
+- `availableStock` = `virtualStock` - `reservedStock`
+
+### 4. Preservação das Reservas
+- O `reservedStock` permanece inalterado
+
+## Códigos de Status
+
+| Status | Descrição |
+|--------|-----------|
+| 200 | Estoque atualizado com sucesso |
+| 400 | Dados inválidos (estoque negativo) |
+| 404 | Produto não encontrado |
+| 409 | Conflito com reservas existentes |
+| 500 | Erro interno do servidor |
+
+## Fluxo de Atualização
+
+<Steps>
+  <Step title="Validar Dados">
+    Verificar se o novo estoque é válido
+  </Step>
+  
+  <Step title="Verificar Reservas">
+    Garantir que as reservas podem ser mantidas
+  </Step>
+  
+  <Step title="Atualizar Estoque">
+    Aplicar a nova quantidade
+  </Step>
+  
+  <Step title="Recalcular Valores">
+    Atualizar estoque virtual e disponível
+  </Step>
+  
+  <Step title="Registrar Auditoria">
+    Salvar log da operação
+  </Step>
+</Steps>
+
+## Cenários Comuns
+
+<CardGroup cols={2}>
+  <Card title="Reposição" icon="plus">
+    Aumentar estoque após recebimento
+  </Card>
+  <Card title="Inventário" icon="clipboard-list">
+    Ajustar após contagem física
+  </Card>
+  <Card title="Avaria" icon="exclamation-triangle">
+    Reduzir por produtos danificados
+  </Card>
+  <Card title="Sincronização" icon="refresh">
+    Alinhar com sistemas externos
+  </Card>
+</CardGroup>
+
+<Tip>
+Sempre inclua um motivo detalhado nas atualizações para facilitar auditorias futuras
+</Tip>

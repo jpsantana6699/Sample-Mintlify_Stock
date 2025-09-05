@@ -1,0 +1,141 @@
+---
+title: Introdução
+description: 'Bem-vindo à documentação do Sistema de Gerenciamento de Estoque'
+---
+
+<img
+  className="block dark:hidden"
+  src="/images/hero-light.svg"
+  alt="Hero Light"
+/>
+<img
+  className="hidden dark:block"
+  src="/images/hero-dark.svg"
+  alt="Hero Dark"
+/>
+
+## Configuração
+
+Aprenda como configurar o sistema de estoque em minutos.
+
+<CardGroup cols={2}>
+  <Card
+    title="Guia de Início Rápido"
+    icon="rocket"
+    href="/quickstart"
+  >
+    Configure seu ambiente em menos de 5 minutos
+  </Card>
+  <Card
+    title="Referência da API"
+    icon="code"
+    href="/api-reference"
+  >
+    Explore nossa API RESTful completa
+  </Card>
+</CardGroup>
+
+## Faça sua primeira chamada à API
+
+<CodeGroup>
+
+```bash curl
+curl --location --request GET 'http://localhost:3000/api/stock/1' \
+--header 'Content-Type: application/json'
+```
+
+```javascript
+fetch('http://localhost:3000/api/stock/1', {
+  method: 'GET',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+})
+.then(response => response.json())
+.then(data => console.log(data));
+```
+
+```python
+import requests
+
+response = requests.get('http://localhost:3000/api/stock/1')
+data = response.json()
+print(data)
+```
+
+```php
+<?php
+$curl = curl_init();
+
+curl_setopt_array($curl, array(
+  CURLOPT_URL => 'http://localhost:3000/api/stock/1',
+  CURLOPT_RETURNTRANSFER => true,
+  CURLOPT_HTTPHEADER => array(
+    'Content-Type: application/json'
+  ),
+));
+
+$response = curl_exec($curl);
+curl_close($curl);
+
+$data = json_decode($response, true);
+print_r($data);
+?>
+```
+
+</CodeGroup>
+
+## Recursos Principais
+
+<CardGroup cols={2}>
+  <Card
+    title="Controle de Estoque Real e Virtual"
+    icon="boxes-stacked"
+  >
+    Gerencie estoque físico e virtual com sincronização automática
+  </Card>
+  <Card
+    title="Sistema de Reservas"
+    icon="lock"
+  >
+    Reserve produtos para pedidos com confirmação posterior
+  </Card>
+  <Card
+    title="API RESTful Completa"
+    icon="webhook"
+  >
+    Integre facilmente com qualquer sistema existente
+  </Card>
+  <Card
+    title="Banco de Dados Flexível"
+    icon="database"
+  >
+    Suporte para SQLite (dev) e MySQL (produção)
+  </Card>
+</CardGroup>
+
+## Tecnologias
+
+Este sistema foi construído com as melhores tecnologias do mercado:
+
+- **TypeScript** - Tipagem estática para maior segurança
+- **Express.js** - Framework web rápido e minimalista
+- **Sequelize** - ORM robusto para Node.js
+- **SQLite/MySQL** - Opções flexíveis de banco de dados
+
+## Próximos Passos
+
+<Steps>
+  <Step title="Instalação">
+    Clone o repositório e instale as dependências
+  </Step>
+  <Step title="Configuração">
+    Configure as variáveis de ambiente
+  </Step>
+  <Step title="Execução">
+    Inicie o servidor de desenvolvimento
+  </Step>
+  <Step title="Teste">
+    Faça sua primeira chamada à API
+  </Step>
+</Steps>
